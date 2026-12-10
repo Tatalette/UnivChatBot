@@ -8,3 +8,5 @@ venv/
 pgdata/
 .vscode/
 .idea/
+# Tests locaux (IP interne du serveur LLM)
+testVpn.json

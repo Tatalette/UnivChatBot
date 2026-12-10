@@ -20,7 +20,7 @@ def generate(question: str, context: str) -> str:
             {"role": "user", "content": user_msg},
         ],
         "max_tokens": 1000,
-        "temperature": 0.3,
+        "temperature": 0.2,
         "top_p": 0.95,
         "stream": False,
     }
