@@ -1,5 +1,19 @@
 <?php
 
+use Glpi\Toolbox\Sanitizer;
+
+/**
+ * Valeur texte reçue du navigateur, telle que saisie.
+ * GLPI 10 « assainit » automatiquement $_POST/$_GET (apostrophes échappées,
+ * caractères HTML encodés) : on annule cela avant d'envoyer au service, qui
+ * stocke du texte brut et l'affiche toujours de façon échappée.
+ */
+function chatbot_input(array $source, string $key): string
+{
+    $value = $source[$key] ?? '';
+    return is_string($value) ? trim(Sanitizer::unsanitize($value)) : '';
+}
+
 /**
  * Appel HTTP vers le service chatbot FastAPI.
  * Retourne le JSON décodé ou ['_error' => '...'] en cas de problème.

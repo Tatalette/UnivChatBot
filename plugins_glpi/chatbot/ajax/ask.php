@@ -5,7 +5,7 @@ require_once __DIR__ . '/../inc/helper.php';
 
 $userId = chatbot_require_auth();
 
-$question = trim($_POST['question'] ?? '');
+$question = chatbot_input($_POST, 'question');
 if ($question === '') {
     chatbot_json_response(['error' => 'Question vide'], 400);
 }

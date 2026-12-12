@@ -17,7 +17,7 @@ if ($convId <= 0 || !in_array($action, ['approve', 'discard'], true)) {
 $payload = ['reviewer_id' => $userId];
 if ($action === 'approve') {
     foreach (['question', 'answer'] as $field) {
-        $value = trim($_POST[$field] ?? '');
+        $value = chatbot_input($_POST, $field);
         if ($value !== '') {
             $payload[$field] = $value;
         }
