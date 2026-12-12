@@ -36,6 +36,7 @@ def main() -> None:
         for q, a in SEED:
             kb.insert(db, question=q, answer=a, source="manual")
             print(f"inséré : {q}")
+        db.commit()
     print(f"\n{len(SEED)} entrées ajoutées.")
 
 

@@ -1,6 +1,3 @@
-{% extends "layout/page_without_tabs.html.twig" %}
-
-{% block content %}
 <div class="container-narrow py-3">
 
   <div class="card">
@@ -12,27 +9,22 @@
     <div class="card-body">
 
       <p class="text-muted">
-        Posez votre question. Si la réponse n'est pas connue,
-        l'assistant cherchera une solution et vous pourrez la valider
-        ou demander l'aide d'un technicien.
+        Décrivez votre problème technique. Indiquez ensuite si la réponse vous a aidé :
+        si ce n'est pas le cas, un ticket est ouvert et un technicien prend le relais.
       </p>
 
       <div id="chatbot-thread" class="mb-3"></div>
 
       <div class="mb-2">
-        <textarea
-          id="chatbot-input"
-          class="form-control"
-          rows="3"
-          placeholder="Décrivez votre problème…"
-        ></textarea>
+        <textarea id="chatbot-input" class="form-control" rows="3" maxlength="4000"
+                  placeholder="Décrivez votre problème… (Ctrl+Entrée pour envoyer)"></textarea>
       </div>
 
       <div class="d-flex gap-2">
-        <button id="chatbot-send" class="btn btn-primary">
+        <button type="button" id="chatbot-send" class="btn btn-primary">
           <i class="ti ti-send me-1"></i> Envoyer
         </button>
-        <button id="chatbot-reset" class="btn btn-outline-secondary">
+        <button type="button" id="chatbot-reset" class="btn btn-outline-secondary">
           <i class="ti ti-refresh me-1"></i> Nouveau
         </button>
       </div>
@@ -42,124 +34,134 @@
 
 </div>
 
-<script>
-window.CHATBOT_CTX = {
-  csrfToken: "{{ csrf_token }}",
-  ajaxUrl:   "{{ ajax_url }}",
-  userId:    {{ glpi_user_id }}
-};
-</script>
-
 <style>
   .container-narrow { max-width: 820px; margin: 0 auto; }
   .chat-bubble { padding: .75rem 1rem; border-radius: .5rem; margin-bottom: .5rem; white-space: pre-wrap; }
-  .chat-bubble.user { background: #e7f1ff; }
-  .chat-bubble.bot  { background: #f3f4f6; }
+  .chat-bubble.user  { background: #e7f1ff; margin-left: 15%; }
+  .chat-bubble.bot   { background: #f3f4f6; margin-right: 15%; }
+  .chat-bubble.info  { background: transparent; color: #6b7280; font-size: .875rem; padding: 0 1rem; }
   .chat-bubble.error { background: #fee2e2; color: #991b1b; }
-  .chat-actions { margin-top: .25rem; }
+  .chat-sources { font-size: .8rem; margin-top: .5rem; white-space: normal; }
 </style>
 
 <script>
 (function () {
-  const ctx = window.CHATBOT_CTX;
-  const thread = document.getElementById('chatbot-thread');
-  const input  = document.getElementById('chatbot-input');
-  const btnSend = document.getElementById('chatbot-send');
+  const ctx = {
+    csrfToken: {{ csrf_token|json_encode|raw }},
+    ajaxUrl:   {{ ajax_url|json_encode|raw }}
+  };
+  const thread   = document.getElementById('chatbot-thread');
+  const input    = document.getElementById('chatbot-input');
+  const btnSend  = document.getElementById('chatbot-send');
   const btnReset = document.getElementById('chatbot-reset');
 
-  function addBubble(role, text, extraClass) {
+  function addBubble(role, text) {
     const div = document.createElement('div');
-    div.className = 'chat-bubble ' + role + (extraClass ? ' ' + extraClass : '');
+    div.className = 'chat-bubble ' + role;
     div.textContent = text;
     thread.appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
     return div;
   }
 
-  function addActions(conversationId, bubble) {
+  function addSources(bubble, urls) {
+    const safe = (urls || []).filter(u => /^https?:\/\//i.test(u));
+    if (!safe.length) return;
+    const box = document.createElement('div');
+    box.className = 'chat-sources';
+    box.appendChild(document.createTextNode('Sources : '));
+    safe.forEach((u, i) => {
+      const a = document.createElement('a');
+      a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.textContent = '[' + (i + 1) + ']';
+      box.appendChild(a);
+      box.appendChild(document.createTextNode(' '));
+    });
+    bubble.appendChild(box);
+  }
+
+  // Le jeton CSRF passe par l'en-tête X-Glpi-Csrf-Token : pour les URL
+  // /plugins/<plugin>/ajax/, GLPI le vérifie sans le consommer.
+  async function post(script, fields) {
+    const fd = new FormData();
+    Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+    const r = await fetch(ctx.ajaxUrl + '/' + script, {
+      method: 'POST',
+      body: fd,
+      credentials: 'same-origin',
+      headers: { 'X-Glpi-Csrf-Token': ctx.csrfToken, 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    let data;
+    try { data = await r.json(); } catch (e) { data = { error: 'Réponse inattendue du serveur (HTTP ' + r.status + ')' }; }
+    if (!r.ok && !data.error) data.error = 'HTTP ' + r.status;
+    return data;
+  }
+
+  function addActions(conversationId) {
     const wrap = document.createElement('div');
-    wrap.className = 'chat-actions d-flex gap-2 mb-3';
+    wrap.className = 'd-flex flex-wrap gap-2 mb-3';
 
     const ok = document.createElement('button');
+    ok.type = 'button';
     ok.className = 'btn btn-sm btn-success';
     ok.innerHTML = '<i class="ti ti-check me-1"></i> Oui, ça résout mon problème';
-    ok.onclick = () => handleDecision('validate', conversationId, wrap);
+    ok.onclick = () => decide('validate', conversationId, wrap);
 
     const ko = document.createElement('button');
+    ko.type = 'button';
     ko.className = 'btn btn-sm btn-danger';
     ko.innerHTML = '<i class="ti ti-x me-1"></i> Non, contacter un technicien';
-    ko.onclick = () => handleDecision('reject', conversationId, wrap);
+    ko.onclick = () => decide('reject', conversationId, wrap);
 
     wrap.appendChild(ok);
     wrap.appendChild(ko);
     thread.appendChild(wrap);
   }
 
-  async function handleDecision(action, conversationId, wrap) {
-    wrap.remove();
-    const fd = new FormData();
-    fd.append('_glpi_csrf_token', ctx.csrfToken);
-    fd.append('conversation_id', conversationId);
-
+  async function decide(action, conversationId, wrap) {
+    wrap.querySelectorAll('button').forEach(b => b.disabled = true);
     try {
-      const r = await fetch(ctx.ajaxUrl + '/' + action + '.php', {
-        method: 'POST',
-        body: fd,
-        credentials: 'same-origin'
-      });
-      const data = await r.json();
+      const data = await post(action + '.php', { conversation_id: conversationId });
       if (data.error) {
         addBubble('error', 'Erreur : ' + data.error);
+        wrap.querySelectorAll('button').forEach(b => b.disabled = false);
         return;
       }
+      wrap.remove();
       if (action === 'validate') {
-        addBubble('bot', '✔ Réponse validée. Elle est désormais disponible pour les prochains utilisateurs.');
+        addBubble('info', '✔ ' + (data.message || 'Merci pour votre retour.'));
       } else {
-        addBubble('bot',
-          '✔ Un ticket a été ouvert (#' + (data.ticket_id ?? '?') + '). Un technicien vous répondra prochainement.');
+        addBubble('info', '✔ Le ticket #' + (data.ticket_id ?? '?') +
+          ' a été ouvert. Un technicien va prendre en charge votre demande.');
       }
     } catch (e) {
       addBubble('error', 'Erreur réseau : ' + e);
+      wrap.querySelectorAll('button').forEach(b => b.disabled = false);
     }
   }
 
   async function sendQuestion() {
     const q = input.value.trim();
-    if (!q) return;
+    if (!q || btnSend.disabled) return;
 
     addBubble('user', q);
     input.value = '';
     btnSend.disabled = true;
-    const loading = addBubble('bot', '⏳ Recherche en cours…');
-
-    const fd = new FormData();
-    fd.append('_glpi_csrf_token', ctx.csrfToken);
-    fd.append('question', q);
-    fd.append('glpi_user_id', String(ctx.userId));
+    const loading = addBubble('info', '⏳ Recherche en cours…');
 
     try {
-      const r = await fetch(ctx.ajaxUrl + '/ask.php', {
-        method: 'POST',
-        body: fd,
-        credentials: 'same-origin'
-      });
-      const data = await r.json();
+      const data = await post('ask.php', { question: q });
       loading.remove();
-
       if (data.error) {
         addBubble('error', 'Erreur : ' + data.error);
         return;
       }
-
-      addBubble('bot', data.answer);
-
-      if (data.status === 'proposed' && data.conversation_id) {
-        addBubble('bot',
-          'Cette réponse est une proposition de l\'IA. Vous pouvez la valider ' +
-          'ou demander l\'aide d\'un technicien.');
-        addActions(data.conversation_id);
-      } else if (data.status === 'found_in_kb') {
-        addBubble('bot', '(réponse issue de la base de connaissances)');
-      }
+      const bubble = addBubble('bot', data.answer);
+      addSources(bubble, data.web_sources);
+      addBubble('info', data.status === 'found_in_kb'
+        ? 'Réponse issue de la base de connaissances. Cela résout-il votre problème ?'
+        : 'Nouvelle réponse proposée par l\'IA (non encore vérifiée par un technicien). Cela résout-il votre problème ?');
+      addActions(data.conversation_id);
     } catch (e) {
       loading.remove();
       addBubble('error', 'Erreur réseau : ' + e);
@@ -180,4 +182,3 @@ window.CHATBOT_CTX = {
   });
 })();
 </script>
-{% endblock %}

@@ -1,22 +1,15 @@
 <?php
 
 include('../../../inc/includes.php');
+require_once __DIR__ . '/../inc/helper.php';
 
-if (!Session::getLoginUserID()) {
-    Html::redirect($CFG_GLPI['root_doc'] . '/index.php');
-}
+Session::checkLoginUser();
 
-Html::header(
-    __('Chatbot IA', 'chatbot'),
-    $_SERVER['PHP_SELF'],
-    'helpdesk',
-    'PluginChatbotMenu'
-);
+chatbot_header(__('Chatbot IA', 'chatbot'), 'PluginChatbotMenu');
 
 TemplateRenderer::getInstance()->display('@chatbot/chatbot.html.twig', [
-    'csrf_token'   => Session::getNewCSRFToken(),
-    'ajax_url'     => $CFG_GLPI['root_doc'] . '/plugins/chatbot/ajax',
-    'glpi_user_id' => (int) Session::getLoginUserID(),
+    'csrf_token' => Session::getNewCSRFToken(),
+    'ajax_url'   => Plugin::getWebDir('chatbot') . '/ajax',
 ]);
 
-Html::footer();
+chatbot_footer();

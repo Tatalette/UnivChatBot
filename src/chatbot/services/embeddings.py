@@ -1,11 +1,11 @@
 import httpx
 
-from chatbot.config import settings
+from chatbot.config import http_timeout, settings
 
 
 def embed(text: str) -> list[float]:
     payload = {"model": settings.embeddings_model, "input": text}
-    with httpx.Client(timeout=settings.http_timeout) as client:
+    with httpx.Client(timeout=http_timeout()) as client:
         r = client.post(settings.embeddings_url, json=payload)
         r.raise_for_status()
         data = r.json()

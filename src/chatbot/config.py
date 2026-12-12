@@ -28,8 +28,16 @@ class Settings(BaseSettings):
     kb_top_k: int = 5
     web_top_n: int = 5
     rerank_top_k: int = 3
-    llm_timeout: float = 120.0
-    http_timeout: float = 60.0
+    llm_timeout: float = 90.0
+    http_timeout: float = 15.0
 
 
 settings = Settings()
+
+
+def http_timeout(read: float | None = None):
+    """Timeout httpx : connexion courte (5 s) pour détecter vite un VPN
+    coupé, lecture longue pour laisser le LLM générer."""
+    import httpx
+
+    return httpx.Timeout(read or settings.http_timeout, connect=5.0)

@@ -1,3 +1,6 @@
+import logging
+
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from chatbot.config import settings
@@ -5,44 +8,89 @@ from chatbot.models.db import Conversation
 from chatbot.models.schemas import AskOut
 from chatbot.services import kb, llm, reranker, web_search
 
+log = logging.getLogger(__name__)
+
+
+def _search_kb(db: Session, question: str):
+    """Recherche dans la KB. Une panne du service d'embeddings ne doit pas
+    empêcher de répondre : on passe alors directement à la recherche web."""
+    try:
+        return kb.search(db, question, top_k=settings.kb_top_k)
+    except Exception as e:
+        log.warning("Recherche KB impossible (%s), on passe au web", e)
+        db.rollback()
+        return []
+
+
+def _build_context(question: str) -> tuple[str, list[str]]:
+    """Recherche web + rerank. Retourne (contexte pour le LLM, URLs utilisées)."""
+    results = web_search.search(question, n=settings.web_top_n)
+    if not results:
+        return "(aucun résultat web trouvé)", []
+
+    docs = [f"{r['title']}\n{r['snippet']}" for r in results]
+    try:
+        ranked = reranker.rerank(question, docs, top_k=settings.rerank_top_k)
+        order = [i for i, _ in ranked if 0 <= i < len(docs)]
+    except Exception as e:
+        log.warning("Reranker indisponible (%s), ordre du moteur conservé", e)
+        order = []
+    if not order:
+        order = list(range(min(settings.rerank_top_k, len(docs))))
+
+    context = "\n\n---\n\n".join(
+        f"[{n}] {docs[i]}\nSource : {results[i]['url']}"
+        for n, i in enumerate(order, 1)
+    )
+    urls = [results[i]["url"] for i in order if results[i]["url"]]
+    return context, urls
+
 
 def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
-    # 1. Recherche dans la base de connaissances
-    candidates = kb.search(db, question, top_k=settings.kb_top_k)
+    question = question.strip()
+
+    # 1. Base de connaissances (réponses validées par un technicien)
+    candidates = _search_kb(db, question)
     if candidates:
         top_qa, top_score = candidates[0]
         if top_score >= settings.similarity_threshold:
+            conv = Conversation(
+                glpi_user_id=glpi_user_id,
+                question=question,
+                answer_proposed=top_qa.answer,
+                source="kb",
+                qa_id=top_qa.id,
+                status="proposed",
+            )
+            db.add(conv)
+            db.commit()
+            db.refresh(conv)
             return AskOut(
                 status="found_in_kb",
                 answer=top_qa.answer,
                 source="kb",
-                conversation_id=None,
+                conversation_id=conv.id,
             )
 
     # 2. Recherche web + rerank
-    web_results = web_search.search(question, n=settings.web_top_n)
-    snippets = [f"{r['title']}\n{r['snippet']}" for r in web_results]
+    context, urls = _build_context(question)
 
-    if snippets:
-        ranked = reranker.rerank(question, snippets, top_k=settings.rerank_top_k)
-        context_parts = [snippets[i] for i, _ in ranked]
-    else:
-        context_parts = []
+    # 3. Génération par le LLM
+    try:
+        answer = llm.generate(question, context)
+    except Exception as e:
+        log.error("LLM indisponible : %s", e)
+        raise HTTPException(
+            503, "Le service d'IA est momentanément indisponible. Réessayez plus tard."
+        )
 
-    # 3. Appel LLM
-    context = (
-        "\n\n---\n\n".join(context_parts)
-        if context_parts
-        else "(aucun contexte trouvé)"
-    )
-    answer = llm.generate(question, context)
-
-    # 4. Persistance (pour /validate et /reject)
+    # 4. Persistance : l'utilisateur va valider ou refuser cette proposition
     conv = Conversation(
         glpi_user_id=glpi_user_id,
         question=question,
         answer_proposed=answer,
         source="web+llm",
+        web_sources="\n".join(urls) or None,
         status="proposed",
     )
     db.add(conv)
@@ -54,4 +102,5 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
         answer=answer,
         source="web+llm",
         conversation_id=conv.id,
+        web_sources=urls,
     )

@@ -19,7 +19,12 @@ services:
       - "8080:80"
     environment:
       TIMEZONE: Europe/Paris
+      # Version figée : le plugin cible GLPI 10.0 (sans cela, l'image télécharge
+      # la dernière version majeure, incompatible).
+      VERSION_GLPI: "10.0.28"
     volumes:
+      # Fichiers GLPI persistants (config_db.php, clé de chiffrement, documents)
+      - glpi-data:/var/www/html/glpi
       - ./plugins_glpi/chatbot:/var/www/html/glpi/plugins/chatbot:ro
     depends_on: [glpi-db]
 
@@ -34,7 +39,11 @@ services:
       POSTGRES_PASSWORD: chatpass
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./src/chatbot/db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chatbot -d chatbot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   chatbot:
     build: .
@@ -43,9 +52,12 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
-    depends_on: [postgres, glpi]
-    extra_hosts:
-      - "193.48.31.6:host-gateway"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      glpi:
+        condition: service_started
 
 networks:
   glpi-net:
@@ -53,4 +65,5 @@ networks:
 
 volumes:
   glpi-db:
+  glpi-data:
   pgdata:

@@ -1,22 +1,26 @@
-from duckduckgo_search import DDGS
+import logging
+
+from ddgs import DDGS
 
 from chatbot.config import settings
 
+log = logging.getLogger(__name__)
+
 
 def search(query: str, n: int | None = None) -> list[dict]:
+    """Recherche web (DuckDuckGo & co via `ddgs`). Optionnelle : en cas
+    d'erreur (rate limit, pas d'accès Internet), on renvoie une liste vide."""
     n = n or settings.web_top_n
-    results: list[dict] = []
     try:
-        with DDGS() as ddgs:
-            for r in ddgs.text(query, max_results=n):
-                results.append(
-                    {
-                        "title": r.get("title", ""),
-                        "snippet": r.get("body", ""),
-                        "url": r.get("href", ""),
-                    }
-                )
+        raw = DDGS().text(query, region="fr-fr", max_results=n) or []
     except Exception as e:
-        # La recherche web est optionnelle : on continue avec ce qu'on a
-        print(f"[web_search] erreur : {e}")
-    return results
+        log.warning("Recherche web impossible : %s", e)
+        return []
+    return [
+        {
+            "title": r.get("title", ""),
+            "snippet": r.get("body", ""),
+            "url": r.get("href", ""),
+        }
+        for r in raw
+    ]

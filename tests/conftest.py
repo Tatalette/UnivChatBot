@@ -1,22 +1,41 @@
-"""Tests : nécessitent un PostgreSQL + pgvector accessible via DATABASE_URL.
-On n'utilise pas SQLite (incompatible avec le type Vector).
+"""Tests : nécessitent un PostgreSQL + pgvector accessible via DATABASE_URL
+(SQLite est incompatible avec le type Vector). Lancement conseillé :
+
+    docker compose run --rm -v ./tests:/app/tests chatbot pytest -q tests
+
+Chaque test tourne dans une transaction annulée à la fin : la base n'est pas
+modifiée (les commit() du code deviennent des savepoints).
 """
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-from chatbot.config import settings
+from chatbot.db.session import engine
 from chatbot.models.db import Base
 
 
-@pytest.fixture(scope="function")
-def db():
-    engine = create_engine(settings.database_url)
+@pytest.fixture(scope="session", autouse=True)
+def _schema():
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine)
-    session = Session()
+
+
+@pytest.fixture
+def db():
+    conn = engine.connect()
+    trans = conn.begin()
+    session = Session(bind=conn, join_transaction_mode="create_savepoint")
     try:
         yield session
     finally:
-        session.rollback()
         session.close()
+        trans.rollback()
+        conn.close()
+
+
+@pytest.fixture
+def vec():
+    from chatbot.config import settings
+
+    return [0.1] * settings.embeddings_dim

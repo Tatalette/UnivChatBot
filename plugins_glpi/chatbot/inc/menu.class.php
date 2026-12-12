@@ -1,19 +1,31 @@
 <?php
 
+/**
+ * Entrée de menu « Chatbot IA » (interface standard, menu Assistance).
+ * Les utilisateurs de l'interface simplifiée passent par helpdesk_menu_entry.
+ */
 class PluginChatbotMenu extends CommonGLPI
 {
-    static $rightname = 'ticket';  // droit ouvert aux utilisateurs self-service
+    public static $rightname = '';
 
-    static function getMenuName(): string
+    public static function getMenuName()
     {
         return __('Chatbot IA', 'chatbot');
     }
 
-    static function getMenuContent(): array
+    public static function canView()
     {
+        return Session::getLoginUserID() !== false;
+    }
+
+    public static function getMenuContent()
+    {
+        if (!static::canView()) {
+            return false;
+        }
         return [
             'title' => self::getMenuName(),
-            'page'  => '/plugins/chatbot/front/chatbot.php',
+            'page'  => '/' . Plugin::getWebDir('chatbot', false) . '/front/chatbot.php',
             'icon'  => 'ti ti-robot',
         ];
     }

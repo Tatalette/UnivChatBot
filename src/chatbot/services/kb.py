@@ -21,11 +21,22 @@ def search(
 
 
 def insert(
-    db: Session, question: str, answer: str, source: str
+    db: Session,
+    question: str,
+    answer: str,
+    source: str,
+    reviewed_by: int | None = None,
 ) -> Qa:
+    """Ajoute une Q/R à la KB. Ne commit pas : c'est à l'appelant de le faire
+    (pour que l'ajout et la mise à jour de la conversation soient atomiques)."""
     qvec = embed(question)
-    qa = Qa(question=question, answer=answer, source=source, embedding=qvec)
+    qa = Qa(
+        question=question,
+        answer=answer,
+        source=source,
+        embedding=qvec,
+        reviewed_by=reviewed_by,
+    )
     db.add(qa)
-    db.commit()
-    db.refresh(qa)
+    db.flush()
     return qa
