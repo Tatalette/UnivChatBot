@@ -12,7 +12,7 @@ function chatbot_api_call(string $path, ?array $payload = null, string $method =
     $ch = curl_init($url);
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 150,  // > pire cas API : 2x15 s (embeddings, rerank) + 90 s (LLM)
+        CURLOPT_TIMEOUT        => 280,  // > pire cas API : 2x30 s (embeddings) + 200 s (LLM), < Timeout Apache (300 s)
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
     ];

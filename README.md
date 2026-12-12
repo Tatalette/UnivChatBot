@@ -5,8 +5,8 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
 
 1. La question est d'abord cherchée dans la **base de connaissances** du chatbot
    (réponses validées par un technicien).
-2. Sinon, le chatbot **cherche sur Internet**, classe les résultats (reranker) et
-   fait rédiger une réponse par le LLM de l'université (**gemma3-4b-it**).
+2. Sinon, le chatbot **cherche sur Internet**, classe les résultats et fait rédiger
+   une réponse par un **LLM local** (**gemma3:12b** servi par Ollama).
 3. L'utilisateur **valide ou refuse** chaque réponse :
    - refus → un **ticket GLPI** est ouvert à son nom, un technicien s'en occupe ;
    - une **nouvelle** réponse (web + LLM), acceptée ou refusée, part en
@@ -15,13 +15,47 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
 
 Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md)
 
+> **Branche `LLMLocal`** : toute l'IA tourne en local avec Ollama, sans VPN.
+> La branche `main` utilise les serveurs d'IA de l'université (VPN requis) ;
+> on peut y revenir via la section « Alternative » de `.env.example`.
+
 ## Prérequis
 
 - Docker + Docker Compose
-- **VPN de l'Université de Corse connecté** (les modèles d'IA ne répondent pas sans) :
-  ```bash
-  sudo -E gpclient connect vpn.univ-corse.fr
-  ```
+- ~12 Go de disque pour les modèles, 16 Go de RAM conseillés
+- Optionnel mais fortement conseillé : GPU NVIDIA (voir plus bas)
+
+### Modèles utilisés
+
+| Rôle        | Modèle Ollama  | Taille | Remarque                                   |
+|-------------|----------------|--------|--------------------------------------------|
+| LLM         | `gemma3:12b`   | 8,1 Go | `gemma3:4b` (3,3 Go) bien plus rapide      |
+| Embeddings  | `bge-m3`       | 1,2 Go | multilingue, 1024 dimensions               |
+| Reranking   | –              | –      | similarité d'embeddings (pas de reranker Ollama) |
+
+Les modèles sont téléchargés automatiquement au premier `docker compose up`
+(service `ollama-init`, suivre avec `docker compose logs -f ollama-init`).
+
+### GPU NVIDIA
+
+Sans GPU, gemma3:12b tourne sur CPU (lent : plusieurs minutes par réponse).
+Pour donner le GPU à Ollama (exemple Arch Linux) :
+
+```bash
+sudo pacman -S nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+```
+
+puis décommenter `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` dans `.env`
+et relancer `docker compose up -d`. Avec 6 Go de VRAM, gemma3:12b est réparti
+entre GPU et CPU ; `gemma3:4b` tient entièrement en VRAM.
+
+### Changer de modèle d'embeddings
+
+La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM`). L'API adapte
+la table au démarrage si la base de connaissances est vide ; sinon elle refuse
+de démarrer (les vecteurs existants seraient incompatibles).
 
 ## Installation
 
@@ -73,7 +107,7 @@ docker compose exec -T chatbot python - < scripts/seed_kb.py
 ## Vérifications
 
 ```bash
-curl -s localhost:8000/health | jq      # tout doit être "ok"
+curl -s localhost:8000/health | jq      # tout doit être "ok" (ollama_models compris)
 ./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
 ```
 

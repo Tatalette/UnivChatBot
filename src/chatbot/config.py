@@ -12,8 +12,8 @@ class Settings(BaseSettings):
     embeddings_url: str
     embeddings_model: str
     embeddings_dim: int = 3584
-    rerank_url: str
-    rerank_model: str
+    rerank_url: str = ""  # vide = rerank par similarité d'embeddings
+    rerank_model: str = ""
 
     # DB
     database_url: str
@@ -28,8 +28,8 @@ class Settings(BaseSettings):
     kb_top_k: int = 5
     web_top_n: int = 5
     rerank_top_k: int = 3
-    llm_timeout: float = 90.0
-    http_timeout: float = 15.0
+    llm_timeout: float = 200.0
+    http_timeout: float = 30.0
 
 
 settings = Settings()

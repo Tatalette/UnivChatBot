@@ -1,0 +1,13 @@
+# Accès au GPU NVIDIA pour Ollama. Prérequis sur l'hôte :
+#   nvidia-container-toolkit + `sudo nvidia-ctk runtime configure --runtime=docker`
+# Activé via COMPOSE_FILE dans .env, ou :
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
