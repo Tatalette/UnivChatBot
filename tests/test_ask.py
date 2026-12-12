@@ -38,3 +38,37 @@ def test_ask_llm_down_returns_503(db):
         with pytest.raises(HTTPException) as e:
             pipeline.ask(db, "Q", glpi_user_id=1)
     assert e.value.status_code == 503
+
+
+def test_llm_output_is_plain_text():
+    from chatbot.services.llm import _plain_text
+
+    md = "## Étapes\n1. **Vérifiez** le Wi-Fi\n* oubliez le réseau\n- __redémarrez__"
+    assert _plain_text(md) == "Étapes\n1. Vérifiez le Wi-Fi\n• oubliez le réseau\n• redémarrez"
+
+
+class _Q:
+    def __init__(self, q):
+        self.question, self.answer = q, "A"
+
+
+def test_match_kb_high_score_skips_llm():
+    qa = _Q("x")
+    with patch("chatbot.services.llm.choose_kb_entry") as judge:
+        assert pipeline._match_kb("x", [(qa, 0.95)]) is qa
+    judge.assert_not_called()
+
+
+def test_match_kb_borderline_asks_llm():
+    a, b = _Q("a"), _Q("b")
+    with patch("chatbot.services.llm.choose_kb_entry", return_value=1) as judge:
+        assert pipeline._match_kb("q", [(a, 0.85), (b, 0.80), (_Q("c"), 0.40)]) is b
+    assert len(judge.call_args.args[1]) == 2  # c est sous le seuil candidat
+
+
+def test_match_kb_llm_says_none_or_fails():
+    with patch("chatbot.services.llm.choose_kb_entry", return_value=None):
+        assert pipeline._match_kb("q", [(_Q("a"), 0.85)]) is None
+    with patch("chatbot.services.llm.choose_kb_entry", side_effect=RuntimeError):
+        assert pipeline._match_kb("q", [(_Q("a"), 0.85)]) is None
+    assert pipeline._match_kb("q", [(_Q("a"), 0.30)]) is None

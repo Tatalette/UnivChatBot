@@ -24,7 +24,12 @@ class Settings(BaseSettings):
     glpi_user_token: str
 
     # Pipeline
-    similarity_threshold: float = 0.80
+    # KB : au-dessus de similarity_threshold, réponse acceptée directement ;
+    # entre kb_candidate_threshold et similarity_threshold, le LLM vérifie
+    # qu'une fiche traite bien le même problème ; en dessous, recherche web.
+    similarity_threshold: float = 0.92
+    kb_candidate_threshold: float = 0.65
+    kb_judge_top_k: int = 3
     kb_top_k: int = 5
     web_top_n: int = 5
     rerank_top_k: int = 3

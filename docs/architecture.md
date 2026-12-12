@@ -25,9 +25,11 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
 ## Cycle de vie d'une question
 
 ```
-/ask ──► KB (similarité cosinus ≥ SIMILARITY_THRESHOLD) ?
-          ├─ oui : réponse "kb"
-          └─ non : web ► rerank ► LLM : réponse "web+llm"
+/ask ──► KB : similarité cosinus de la meilleure fiche
+          ├─ ≥ SIMILARITY_THRESHOLD (0,92)          : réponse "kb"
+          ├─ ≥ KB_CANDIDATE_THRESHOLD (0,65)        : le LLM vérifie qu'une des
+          │    3 meilleures fiches traite le MÊME problème → "kb" ou web
+          └─ sinon : web ► rerank ► LLM : réponse "web+llm"
                                    │
           conversation.status = proposed
                  │
@@ -47,6 +49,10 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
 - **Index vectoriel HNSW** si la dimension le permet (bge-m3 : 1024). pgvector
   n'indexe pas au-delà de 2000 dimensions (bge-multilingual-gemma2 de l'université :
   3584) : parcours exact dans ce cas.
+- **Vérification de la KB par le LLM** : la similarité seule confond des problèmes
+  voisins (« VPN lent » ≈ « VPN ne se connecte pas » : 0,81) et rate des
+  reformulations (« vpn depuis chez moi » : 0,79). Sur 10 questions de test :
+  6/10 avec un seuil unique à 0,80, 10/10 avec la vérification (+1 à 3 s).
 - **Reranking** : par serveur dédié si `RERANK_URL` est défini, sinon par similarité
   cosinus des embeddings (question vs extraits web).
 - **Tables créées au démarrage** de l'API (`Base.metadata.create_all`).

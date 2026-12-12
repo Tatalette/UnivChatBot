@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from chatbot.config import settings
-from chatbot.models.db import Conversation
+from chatbot.models.db import Conversation, Qa
 from chatbot.models.schemas import AskOut
 from chatbot.services import kb, llm, reranker, web_search
 
@@ -20,6 +20,28 @@ def _search_kb(db: Session, question: str):
         log.warning("Recherche KB impossible (%s), on passe au web", e)
         db.rollback()
         return []
+
+
+def _match_kb(question: str, candidates: list) -> "Qa | None":
+    """Choisit la fiche de la KB qui répond à la question, ou None."""
+    if not candidates:
+        return None
+    top_qa, top_score = candidates[0]
+    if top_score >= settings.similarity_threshold:
+        return top_qa
+
+    shortlist = [
+        qa for qa, score in candidates[: settings.kb_judge_top_k]
+        if score >= settings.kb_candidate_threshold
+    ]
+    if not shortlist:
+        return None
+    try:
+        idx = llm.choose_kb_entry(question, [(qa.question, qa.answer) for qa in shortlist])
+    except Exception as e:
+        log.warning("Vérification KB par le LLM impossible (%s)", e)
+        return None
+    return shortlist[idx] if idx is not None else None
 
 
 def _build_context(question: str) -> tuple[str, list[str]]:
@@ -50,27 +72,25 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
     question = question.strip()
 
     # 1. Base de connaissances (réponses validées par un technicien)
-    candidates = _search_kb(db, question)
-    if candidates:
-        top_qa, top_score = candidates[0]
-        if top_score >= settings.similarity_threshold:
-            conv = Conversation(
-                glpi_user_id=glpi_user_id,
-                question=question,
-                answer_proposed=top_qa.answer,
-                source="kb",
-                qa_id=top_qa.id,
-                status="proposed",
-            )
-            db.add(conv)
-            db.commit()
-            db.refresh(conv)
-            return AskOut(
-                status="found_in_kb",
-                answer=top_qa.answer,
-                source="kb",
-                conversation_id=conv.id,
-            )
+    top_qa = _match_kb(question, _search_kb(db, question))
+    if top_qa is not None:
+        conv = Conversation(
+            glpi_user_id=glpi_user_id,
+            question=question,
+            answer_proposed=top_qa.answer,
+            source="kb",
+            qa_id=top_qa.id,
+            status="proposed",
+        )
+        db.add(conv)
+        db.commit()
+        db.refresh(conv)
+        return AskOut(
+            status="found_in_kb",
+            answer=top_qa.answer,
+            source="kb",
+            conversation_id=conv.id,
+        )
 
     # 2. Recherche web + rerank
     context, urls = _build_context(question)
