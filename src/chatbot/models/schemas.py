@@ -30,25 +30,71 @@ class ActionOut(BaseModel):
     message: Optional[str] = None
 
 
+class SimilarItem(BaseModel):
+    conversation_id: int
+    question: str
+    score: float
+
+
+class KbMatch(BaseModel):
+    qa_id: int
+    question: str
+    answer: str
+    score: Optional[float] = None
+
+
 class ReviewItem(BaseModel):
     conversation_id: int
     glpi_user_id: int
     question: str
     answer_proposed: str
-    user_status: Literal["accepted", "rejected"]
+    source: Literal["kb", "web+llm"]
+    user_status: Literal["proposed", "accepted", "rejected"]
     glpi_ticket_id: Optional[int] = None
+    technician_solution: Optional[str] = None
+    solved_by: Optional[int] = None
     web_sources: list[str] = []
     created_at: Optional[datetime] = None
+    # Aide à la décision
+    similar: list[SimilarItem] = []       # autres questions proches en attente
+    served_qa: Optional[KbMatch] = None   # fiche KB servie (réponse refusée)
+    closest_kb: Optional[KbMatch] = None  # fiche KB la plus proche
 
 
 class ReviewApproveIn(BaseModel):
-    """Le technicien peut corriger la question et/ou la réponse avant
-    de l'enregistrer dans la base de connaissances."""
+    """Le technicien peut corriger la question et/ou la réponse avant de
+    l'enregistrer, remplacer la réponse d'une fiche existante plutôt que d'en
+    créer une nouvelle, et traiter en même temps des questions similaires."""
 
     reviewer_id: int
     question: Optional[str] = Field(None, min_length=1, max_length=4000)
     answer: Optional[str] = Field(None, min_length=1)
+    replace_qa_id: Optional[int] = None
+    also_close: list[int] = []
 
 
 class ReviewDiscardIn(BaseModel):
     reviewer_id: int
+    also_close: list[int] = []
+
+
+class KbItem(BaseModel):
+    qa_id: int
+    question: str
+    answer: str
+    source: Optional[str] = None
+    validated_count: int = 0
+    reviewed_by: Optional[int] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+
+class KbPage(BaseModel):
+    total: int
+    items: list[KbItem]
+
+
+class KbUpdateIn(BaseModel):
+    editor_id: int
+    question: Optional[str] = Field(None, min_length=1, max_length=4000)
+    answer: Optional[str] = Field(None, min_length=1)

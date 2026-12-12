@@ -16,11 +16,12 @@ class Qa(Base):
     id = Column(Integer, primary_key=True)
     question = Column(Text, nullable=False)
     answer = Column(Text, nullable=False)
-    source = Column(String(20), default="manual")  # manual | web+llm
+    source = Column(String(20), default="manual")  # manual | web+llm | ticket
     embedding = Column(Vector(settings.embeddings_dim), nullable=False)
     validated_count = Column(Integer, default=0)  # nb d'utilisateurs satisfaits
     reviewed_by = Column(Integer)  # id GLPI du technicien qui l'a validée
     created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime)
 
 
 class Conversation(Base):
@@ -31,12 +32,13 @@ class Conversation(Base):
         accepted  -> l'utilisateur dit que ça résout son problème
         rejected  -> l'utilisateur refuse : un ticket GLPI est ouvert
 
-    review_status (décision du technicien, uniquement pour les nouvelles
-    réponses web+llm, que l'utilisateur les ait acceptées ou refusées) :
-        NULL      -> pas concernée (réponse issue de la KB, ou pas encore d'avis)
-        pending   -> à relire par un technicien
-        approved  -> ajoutée à la base de connaissances
+    review_status (décision du technicien) :
+        NULL      -> pas concernée (réponse KB acceptée, ou pas encore d'avis)
+        pending   -> à relire : nouvelle réponse web+llm (acceptée ou refusée),
+                     ou ticket résolu par un technicien (solution à capitaliser)
+        approved  -> ajoutée à la base de connaissances (ou fiche mise à jour)
         discarded -> écartée par le technicien
+        merged    -> traitée avec une question similaire (merged_into)
     """
 
     __tablename__ = "conversation"
@@ -53,4 +55,10 @@ class Conversation(Base):
     review_status = Column(String(20))
     reviewed_by = Column(Integer)
     reviewed_at = Column(DateTime)
+    merged_into = Column(Integer)  # conversation retenue lors d'un regroupement
+    # Solution saisie par le technicien dans le ticket GLPI (texte brut)
+    technician_solution = Column(Text)
+    solved_by = Column(Integer)
+    # Embedding de la question : doublons en relecture, fiche KB la plus proche
+    question_embedding = Column(Vector(settings.embeddings_dim))
     created_at = Column(DateTime, server_default=func.now())

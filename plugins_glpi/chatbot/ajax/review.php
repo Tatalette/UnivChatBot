@@ -14,14 +14,24 @@ if ($convId <= 0 || !in_array($action, ['approve', 'discard'], true)) {
     chatbot_json_response(['error' => 'Paramètres invalides'], 400);
 }
 
-$payload = ['reviewer_id' => $userId];
+// Questions similaires à traiter en même temps (cases cochées)
+$alsoClose = array_values(array_filter(
+    array_map('intval', (array) ($_POST['also_close'] ?? [])),
+    fn($id) => $id > 0 && $id !== $convId
+));
+
+$payload = ['reviewer_id' => $userId, 'also_close' => $alsoClose];
 if ($action === 'approve') {
     foreach (['question', 'answer'] as $field) {
-        $value = trim($_POST[$field] ?? '');
+        $value = chatbot_input($_POST, $field);
         if ($value !== '') {
             $payload[$field] = $value;
         }
     }
+    $replace = (int) ($_POST['replace_qa_id'] ?? 0);
+    if ($replace > 0) {
+        $payload['replace_qa_id'] = $replace;
+    }
 }
 
-chatbot_forward(chatbot_api_call("/review/$convId/$action", $payload));
+chatbot_forward(chatbot_api_call("/review/$convId/$action", $payload, 'POST', 60));

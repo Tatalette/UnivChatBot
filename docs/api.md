@@ -40,20 +40,51 @@ Erreurs : `404` conversation inconnue ou d'un autre utilisateur, `409` avis déj
 
 ## Côté technicien
 
-### `GET /review`
-Liste des nouvelles réponses à relire (acceptées ou refusées par l'utilisateur).
+### `GET /review` · `GET /review/count`
+Éléments à relire, solutions de techniciens en premier :
+- nouvelles réponses `web+llm` (acceptées ou refusées par l'utilisateur) ;
+- tickets résolus par un technicien (`technician_solution`).
+
+Chaque élément donne aussi une aide à la décision : `similar` (autres questions
+en attente à ≥ 80 % de similarité), `served_qa` (fiche servie puis refusée),
+`closest_kb` (fiche existante la plus proche, ≥ 70 %).
 
 ### `POST /review/{conversation_id}/approve`
 ```json
-{ "reviewer_id": 4, "question": "(optionnel, corrigée)", "answer": "(optionnel, corrigée)" }
+{
+  "reviewer_id": 4,
+  "question": "(optionnel, corrigée)",
+  "answer": "(optionnel ; par défaut la solution du technicien, sinon la réponse IA)",
+  "replace_qa_id": 12,
+  "also_close": [15, 18]
+}
 ```
-Enregistre la Q/R dans la base de connaissances.
+Sans `replace_qa_id` : nouvelle fiche (source `ticket` si solution de technicien,
+sinon `web+llm`). Avec : la réponse de la fiche existante est remplacée.
+`also_close` : questions similaires marquées `merged` avec celle-ci.
 
 ### `POST /review/{conversation_id}/discard`
 ```json
-{ "reviewer_id": 4 }
+{ "reviewer_id": 4, "also_close": [15] }
 ```
-Écarte la réponse. `409` si déjà traitée.
+`409` si déjà traitée.
+
+### Base de connaissances
+- `GET /kb?q=&limit=50&offset=0` : `{"total": 42, "items": [...]}` (recherche texte)
+- `PUT /kb/{qa_id}` : `{"editor_id": 4, "question": "…", "answer": "…"}`
+  (une question modifiée est ré-encodée)
+- `DELETE /kb/{qa_id}`
+
+## Côté GLPI
+
+### `POST /tickets/{ticket_id}/solution`
+Appelé par le plugin (hook `item_add` sur `ITILSolution`) quand un technicien
+ajoute une solution à un ticket :
+```json
+{ "content": "texte brut de la solution", "solver_id": 4 }
+```
+`404` si le ticket n'a pas été ouvert par le chatbot (ignoré par le plugin).
+La conversation repasse en relecture, sauf si elle a déjà été capitalisée.
 
 ## Diagnostic
 

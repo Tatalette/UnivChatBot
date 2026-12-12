@@ -1,4 +1,5 @@
 import logging
+import re
 
 from ddgs import DDGS
 
@@ -6,7 +7,22 @@ from chatbot.config import settings
 
 log = logging.getLogger(__name__)
 
-ATTEMPTS = 2  # ddgs alterne entre moteurs : un échec ponctuel est fréquent
+# ddgs choisit un moteur au hasard à chaque appel : un échec ponctuel est
+# fréquent, et les phrases longues en langage parlé échouent plus souvent.
+# 1er essai : question telle quelle ; suivants : version simplifiée.
+ATTEMPTS = 3
+
+# Mots vides retirés de la version simplifiée (les négations sont gardées :
+# « ne marche pas » n'a pas le même sens que « marche »)
+_STOPWORDS = {
+    "le", "la", "les", "l", "un", "une", "des", "de", "du", "d", "au", "aux",
+    "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses", "notre", "nos",
+    "votre", "vos", "leur", "leurs", "je", "j", "tu", "il", "elle", "on", "nous",
+    "vous", "ils", "elles", "me", "m", "se", "s", "y", "en", "et", "ou", "à",
+    "a", "sur", "dans", "par", "pour", "avec", "est", "c", "ça", "cela", "ce",
+    "cet", "cette", "qui", "que", "qu", "quoi", "comment", "bonjour", "merci",
+    "svp", "stp",
+}
 
 
 def _clean(raw: list[dict]) -> list[dict]:
@@ -23,13 +39,23 @@ def _clean(raw: list[dict]) -> list[dict]:
     ]
 
 
+def simplify(query: str) -> str:
+    """« Mon wifi eduroam ne marche pas sur mon téléphone ! »
+    -> « wifi eduroam ne marche pas téléphone »"""
+    words = re.findall(r"[\w-]+", query.lower())
+    kept = [w for w in words if w not in _STOPWORDS]
+    return " ".join(kept) or query
+
+
 def search(query: str, n: int | None = None) -> list[dict]:
     """Recherche web via `ddgs`. Optionnelle : en cas d'échec (rate limit,
     pas d'accès Internet), on renvoie une liste vide."""
     n = n or settings.web_top_n
+    simple = simplify(query)
     for attempt in range(1, ATTEMPTS + 1):
+        q = query if attempt == 1 else simple
         try:
-            results = _clean(DDGS().text(query, region="fr-fr", max_results=n) or [])
+            results = _clean(DDGS().text(q, region="fr-fr", max_results=n) or [])
         except Exception as e:
             log.warning("Recherche web (essai %d/%d) : %s", attempt, ATTEMPTS, e)
             continue

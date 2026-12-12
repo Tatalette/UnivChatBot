@@ -40,6 +40,8 @@ services:
       POSTGRES_DB: chatbot
       POSTGRES_USER: chatbot
       POSTGRES_PASSWORD: chatpass
+      TZ: Europe/Paris      # dates (now()) à l'heure de GLPI
+      PGTZ: Europe/Paris
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -91,6 +93,8 @@ services:
     ports:
       - "8000:8000"
     env_file: .env
+    environment:
+      TZ: Europe/Paris      # datetime.now() à l'heure de GLPI
     restart: unless-stopped
     depends_on:
       postgres:

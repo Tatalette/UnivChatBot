@@ -6,20 +6,22 @@ from sqlalchemy.orm import Session
 from chatbot.config import settings
 from chatbot.models.db import Conversation, Qa
 from chatbot.models.schemas import AskOut
-from chatbot.services import kb, llm, reranker, web_search
+from chatbot.services import embeddings, kb, llm, reranker, web_search
 
 log = logging.getLogger(__name__)
 
 
 def _search_kb(db: Session, question: str):
-    """Recherche dans la KB. Une panne du service d'embeddings ne doit pas
-    empêcher de répondre : on passe alors directement à la recherche web."""
+    """Recherche dans la KB. Retourne (candidats, embedding de la question).
+    Une panne du service d'embeddings ne doit pas empêcher de répondre : on
+    passe alors directement à la recherche web."""
     try:
-        return kb.search(db, question, top_k=settings.kb_top_k)
+        qvec = embeddings.embed(question)
+        return kb.search(db, question, top_k=settings.kb_top_k, qvec=qvec), qvec
     except Exception as e:
         log.warning("Recherche KB impossible (%s), on passe au web", e)
         db.rollback()
-        return []
+        return [], None
 
 
 def _match_kb(question: str, candidates: list) -> "Qa | None":
@@ -72,7 +74,8 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
     question = question.strip()
 
     # 1. Base de connaissances (réponses validées par un technicien)
-    top_qa = _match_kb(question, _search_kb(db, question))
+    candidates, qvec = _search_kb(db, question)
+    top_qa = _match_kb(question, candidates)
     if top_qa is not None:
         conv = Conversation(
             glpi_user_id=glpi_user_id,
@@ -81,6 +84,7 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
             source="kb",
             qa_id=top_qa.id,
             status="proposed",
+            question_embedding=qvec,
         )
         db.add(conv)
         db.commit()
@@ -112,6 +116,7 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
         source="web+llm",
         web_sources="\n".join(urls) or None,
         status="proposed",
+        question_embedding=qvec,
     )
     db.add(conv)
     db.commit()

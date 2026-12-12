@@ -6,10 +6,12 @@ from chatbot.services.embeddings import embed
 
 
 def search(
-    db: Session, question: str, top_k: int = 5
+    db: Session, question: str, top_k: int = 5, qvec: list[float] | None = None
 ) -> list[tuple[Qa, float]]:
-    """Retourne [(Qa, score_cosinus)] triés par similarité décroissante."""
-    qvec = embed(question)
+    """Retourne [(Qa, score_cosinus)] triés par similarité décroissante.
+    `qvec` : embedding de la question s'il est déjà calculé."""
+    if qvec is None:
+        qvec = embed(question)
     distance = Qa.embedding.cosine_distance(qvec)
     stmt = (
         select(Qa, distance.label("distance"))

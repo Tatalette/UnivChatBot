@@ -1,43 +1,97 @@
 <div class="container-narrow py-3">
 
-  <h2 class="mb-1"><i class="ti ti-checklist me-2"></i>Relecture des réponses du chatbot</h2>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+    <h2 class="mb-0"><i class="ti ti-checklist me-2"></i>Relecture des réponses du chatbot</h2>
+    <a class="btn btn-outline-secondary" href="{{ kb_url }}"><i class="ti ti-database me-1"></i>Base du chatbot</a>
+  </div>
   <p class="text-muted">
-    Nouvelles réponses générées par l'IA (recherche web + LLM). Seules celles que vous validez
-    sont enregistrées dans la base de connaissances et resservies aux utilisateurs.
-    Vous pouvez corriger la question et la réponse avant de valider.
+    Réponses générées par l'IA et solutions saisies dans les tickets ouverts par le chatbot.
+    Seules celles que vous validez sont enregistrées dans la base et resservies aux utilisateurs.
   </p>
 
   {% if error %}
     <div class="alert alert-danger">Service chatbot injoignable : {{ error }}</div>
   {% elseif items is empty %}
     <div class="alert alert-info">Aucune réponse en attente de relecture.</div>
+  {% else %}
+    <p class="small text-muted">{{ items|length }} élément(s) en attente</p>
   {% endif %}
 
   {% for item in items %}
+    {% set has_solution = item.technician_solution is not empty %}
+    {% set replace_default = item.served_qa ? item.served_qa.qa_id : null %}
     <div class="card mb-3 review-item" data-id="{{ item.conversation_id }}">
       <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <span class="fw-bold">#{{ item.conversation_id }}</span>
         <span class="text-muted">{{ item.user_name }} · {{ item.created_at|date('d/m/Y H:i') }}</span>
-        {% if item.user_status == 'accepted' %}
+        {% if has_solution %}
+          <span class="badge bg-blue-lt"><i class="ti ti-tool me-1"></i>Résolu par {{ item.solver_name }}</span>
+        {% elseif item.user_status == 'accepted' %}
           <span class="badge bg-green-lt">Acceptée par l'utilisateur</span>
         {% else %}
           <span class="badge bg-red-lt">Refusée par l'utilisateur</span>
-          {% if item.glpi_ticket_id %}
-            <a href="{{ ticket_url }}{{ item.glpi_ticket_id }}" target="_blank">Ticket #{{ item.glpi_ticket_id }}</a>
-          {% endif %}
+        {% endif %}
+        {% if item.glpi_ticket_id %}
+          <a href="{{ ticket_url }}{{ item.glpi_ticket_id }}" target="_blank">Ticket #{{ item.glpi_ticket_id }}</a>
         {% endif %}
       </div>
       <div class="card-body">
+
+        {% if has_solution %}
+          <details class="mb-2">
+            <summary class="text-muted small">Réponse proposée par le chatbot ({{ item.source == 'kb' ? 'fiche de la base' : 'IA' }}), refusée par l'utilisateur</summary>
+            <div class="text-pre small border rounded p-2 mt-1">{{ item.answer_proposed }}</div>
+          </details>
+        {% endif %}
+
         <label class="form-label">Question</label>
         <textarea class="form-control mb-2 js-question" rows="2">{{ item.question }}</textarea>
 
-        <label class="form-label">Réponse</label>
-        <textarea class="form-control mb-2 js-answer" rows="8">{{ item.answer_proposed }}</textarea>
+        <label class="form-label">
+          Réponse {% if has_solution %}<span class="text-muted small">(solution du technicien)</span>{% endif %}
+        </label>
+        <textarea class="form-control mb-2 js-answer" rows="8">{{ has_solution ? item.technician_solution : item.answer_proposed }}</textarea>
 
-        {% if item.web_sources is not empty %}
+        {% if item.web_sources is not empty and not has_solution %}
           <div class="small mb-2">Sources web :
             {% for url in item.web_sources %}
               <a href="{{ url }}" target="_blank" rel="noopener noreferrer">[{{ loop.index }}]</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {# --- Où enregistrer : nouvelle fiche ou remplacement d'une fiche existante --- #}
+        {% set targets = [] %}
+        {% if item.served_qa %}{% set targets = targets|merge([{'qa': item.served_qa, 'label': 'fiche servie à l\'utilisateur'}]) %}{% endif %}
+        {% if item.closest_kb and (not item.served_qa or item.closest_kb.qa_id != item.served_qa.qa_id) %}
+          {% set targets = targets|merge([{'qa': item.closest_kb, 'label': 'fiche proche, similarité ' ~ (item.closest_kb.score * 100)|round ~ ' %'}]) %}
+        {% endif %}
+        <div class="border rounded p-2 mb-2 small">
+          <div class="form-check">
+            <input class="form-check-input js-target" type="radio" name="target-{{ item.conversation_id }}" value="" id="t-new-{{ item.conversation_id }}" {{ replace_default ? '' : 'checked' }}>
+            <label class="form-check-label" for="t-new-{{ item.conversation_id }}">Créer une nouvelle fiche</label>
+          </div>
+          {% for t in targets %}
+            <div class="form-check">
+              <input class="form-check-input js-target" type="radio" name="target-{{ item.conversation_id }}" value="{{ t.qa.qa_id }}" id="t-{{ t.qa.qa_id }}-{{ item.conversation_id }}" {{ replace_default == t.qa.qa_id ? 'checked' : '' }}>
+              <label class="form-check-label" for="t-{{ t.qa.qa_id }}-{{ item.conversation_id }}">
+                Remplacer la réponse de la fiche #{{ t.qa.qa_id }} ({{ t.label }}) : « {{ t.qa.question }} »
+              </label>
+              <details class="ms-1"><summary class="text-muted">réponse actuelle</summary><div class="text-pre">{{ t.qa.answer }}</div></details>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if item.similar is not empty %}
+          <div class="border rounded p-2 mb-2 small bg-light">
+            <div class="fw-semibold mb-1"><i class="ti ti-copy me-1"></i>Questions similaires en attente : les traiter en même temps</div>
+            {% for s in item.similar %}
+              <div class="form-check">
+                <input class="form-check-input js-also" type="checkbox" value="{{ s.conversation_id }}" id="s-{{ s.conversation_id }}-{{ item.conversation_id }}" checked>
+                <label class="form-check-label" for="s-{{ s.conversation_id }}-{{ item.conversation_id }}">
+                  #{{ s.conversation_id }} « {{ s.question }} » <span class="text-muted">({{ (s.score * 100)|round }} %)</span>
+                </label>
+              </div>
             {% endfor %}
           </div>
         {% endif %}
@@ -59,6 +113,7 @@
 
 <style>
   .container-narrow { max-width: 960px; margin: 0 auto; }
+  .text-pre { white-space: pre-wrap; }
 </style>
 
 <script>
@@ -68,17 +123,31 @@
     ajaxUrl:   {{ ajax_url|json_encode|raw }}
   };
 
+  function markDone(id, text) {
+    const card = document.querySelector('.review-item[data-id="' + id + '"]');
+    if (!card) return;
+    card.querySelectorAll('button, textarea, input').forEach(el => el.disabled = true);
+    card.classList.add('opacity-50');
+    const status = card.querySelector('.js-status');
+    status.className = 'js-status mt-2 text-success';
+    status.textContent = '✔ ' + text;
+  }
+
   async function act(card, action) {
     const status = card.querySelector('.js-status');
     const buttons = card.querySelectorAll('button');
-    if (action === 'discard' && !confirm('Écarter cette réponse ? Elle ne sera pas enregistrée.')) return;
+    const also = [...card.querySelectorAll('.js-also:checked')].map(c => c.value);
+    if (action === 'discard' && !confirm(
+      'Écarter cette réponse' + (also.length ? ' et ' + also.length + ' question(s) similaire(s)' : '') + ' ?')) return;
 
     const fd = new FormData();
     fd.append('conversation_id', card.dataset.id);
     fd.append('action', action);
+    also.forEach(id => fd.append('also_close[]', id));
     if (action === 'approve') {
       fd.append('question', card.querySelector('.js-question').value);
       fd.append('answer', card.querySelector('.js-answer').value);
+      fd.append('replace_qa_id', card.querySelector('.js-target:checked')?.value || '');
     }
 
     buttons.forEach(b => b.disabled = true);
@@ -92,10 +161,8 @@
       let data;
       try { data = await r.json(); } catch (e) { data = { error: 'HTTP ' + r.status }; }
       if (data.error) throw new Error(data.error);
-      status.className = 'js-status mt-2 text-success';
-      status.textContent = '✔ ' + data.message;
-      card.querySelectorAll('textarea').forEach(t => t.disabled = true);
-      card.classList.add('opacity-50');
+      markDone(card.dataset.id, data.message);
+      also.forEach(id => markDone(id, 'Traitée avec #' + card.dataset.id));
     } catch (e) {
       status.className = 'js-status mt-2 text-danger';
       status.textContent = 'Erreur : ' + e.message;

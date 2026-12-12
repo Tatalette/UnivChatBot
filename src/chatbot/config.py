@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     similarity_threshold: float = 0.92
     kb_candidate_threshold: float = 0.65
     kb_judge_top_k: int = 3
+    # Relecture : questions en attente regroupées / fiche KB proche signalée
+    review_similar_threshold: float = 0.80
+    review_kb_threshold: float = 0.70
     kb_top_k: int = 5
     web_top_n: int = 5
     rerank_top_k: int = 3

@@ -12,6 +12,8 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
    - une **nouvelle** réponse (web + LLM), acceptée ou refusée, part en
      **relecture technicien** : elle n'entre dans la base de connaissances que si
      un technicien la valide (éventuellement après correction).
+4. Quand un technicien **résout un ticket** ouvert par le chatbot, sa solution
+   part aussi en relecture : le chatbot **apprend des techniciens**.
 
 Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md)
 
@@ -74,11 +76,20 @@ Comptes par défaut : `glpi/glpi` (super-admin), `tech/tech`, `normal/normal`, `
 
 ### 2. Activer le plugin
 
-*Configuration > Plugins* → « Chatbot IA » → **Installer** puis **Activer**.
+*Configuration > Plugins* → « Chatbot IA » → **Installer** puis **Activer**
+(ou en console :)
+
+```bash
+docker exec -u www-data glpi php bin/console glpi:plugin:install chatbot --username=glpi
+docker exec -u www-data glpi php bin/console glpi:plugin:activate chatbot
+```
 
 - Utilisateurs (interface simplifiée) : menu **Chatbot IA**
 - Interface standard : *Assistance > Chatbot IA*
-- Techniciens : *Assistance > Relecture chatbot*
+- Techniciens (droit de modifier les tickets) :
+  - *Assistance > Relecture chatbot* : valider / corriger / écarter les réponses,
+    y compris les solutions saisies dans les tickets ouverts par le chatbot ;
+  - *Assistance > Base du chatbot* : rechercher, corriger, supprimer les fiches.
 
 ### 3. Activer l'API REST de GLPI
 

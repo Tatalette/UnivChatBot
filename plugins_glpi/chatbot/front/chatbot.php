@@ -1,5 +1,7 @@
 <?php
 
+use Glpi\Application\View\TemplateRenderer;
+
 include('../../../inc/includes.php');
 require_once __DIR__ . '/../inc/helper.php';
 
