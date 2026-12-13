@@ -1,5 +1,6 @@
 """Gestion de la base de connaissances par les techniciens : consulter,
 corriger, supprimer des fiches. Droits vérifiés côté plugin GLPI."""
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,10 +9,12 @@ from sqlalchemy.orm import Session
 
 from chatbot.db.session import get_db
 from chatbot.models.db import Qa
-from chatbot.models.schemas import ActionOut, KbItem, KbPage, KbUpdateIn
+from chatbot.models.schemas import ActionOut, KbImportOut, KbItem, KbPage, KbUpdateIn
+from chatbot.services import glpi_kb
 from chatbot.services.embeddings import embed
 
 router = APIRouter(prefix="/kb")
+log = logging.getLogger(__name__)
 
 
 def _item(qa: Qa) -> KbItem:
@@ -24,6 +27,7 @@ def _item(qa: Qa) -> KbItem:
         reviewed_by=qa.reviewed_by,
         created_at=qa.created_at,
         updated_at=qa.updated_at,
+        glpi_kb_id=qa.glpi_kb_id,
     )
 
 
@@ -44,6 +48,21 @@ def list_kb(
         .limit(limit).offset(offset)
     ).all()
     return KbPage(total=total, items=[_item(r) for r in rows])
+
+
+@router.post("/import-glpi", response_model=KbImportOut)
+def import_glpi(db: Session = Depends(get_db)) -> KbImportOut:
+    """Synchronise les fiches avec la FAQ de la base de connaissances GLPI."""
+    try:
+        r = glpi_kb.sync(db)
+    except Exception as e:
+        db.rollback()
+        log.error("Import de la base GLPI impossible : %s", e)
+        raise HTTPException(502, f"Import impossible (GLPI ou embeddings injoignable) : {e}")
+    return KbImportOut(
+        created=r.created, updated=r.updated, unchanged=r.unchanged,
+        deleted=r.deleted, ignored=r.ignored, message=r.message,
+    )
 
 
 @router.put("/{qa_id}", response_model=KbItem)

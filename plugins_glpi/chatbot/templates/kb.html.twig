@@ -2,15 +2,25 @@
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <h2 class="mb-0"><i class="ti ti-database me-2"></i>Base de connaissances du chatbot</h2>
-    {% if pending %}
-      <a class="btn btn-warning" href="{{ review_url }}">
-        <i class="ti ti-checklist me-1"></i>{{ pending }} réponse(s) à relire
-      </a>
-    {% endif %}
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-outline-primary" id="kb-import-glpi"
+              title="Crée ou met à jour une fiche par article de la FAQ GLPI">
+        <i class="ti ti-download me-1"></i>Importer la FAQ GLPI
+      </button>
+      {% if pending %}
+        <a class="btn btn-warning" href="{{ review_url }}">
+          <i class="ti ti-checklist me-1"></i>{{ pending }} réponse(s) à relire
+        </a>
+      {% endif %}
+    </div>
   </div>
+  <div id="kb-import-status" class="mb-2"></div>
   <p class="text-muted">
     Fiches servies par le chatbot. Corriger la <strong>question</strong> change la façon dont la
     fiche est retrouvée ; corriger la <strong>réponse</strong> change ce que voient les utilisateurs.
+    Les fiches <strong>importées de GLPI</strong> suivent l'article d'origine : quand l'article
+    est modifié dans GLPI, le prochain import remplace la fiche ; pour en retirer une,
+    retirez l'article de la FAQ GLPI.
   </p>
 
   <form method="get" class="d-flex gap-2 mb-3">
@@ -30,7 +40,10 @@
     <div class="card mb-2 kb-item" data-id="{{ item.qa_id }}">
       <div class="card-header d-flex flex-wrap align-items-center gap-2 py-2">
         <span class="fw-bold">#{{ item.qa_id }}</span>
-        <span class="badge bg-secondary-lt">{{ {'manual': 'manuelle', 'web+llm': 'IA relue', 'ticket': 'solution technicien'}[item.source] ?? item.source }}</span>
+        <span class="badge bg-secondary-lt">{{ {'manual': 'manuelle', 'web+llm': 'IA relue', 'ticket': 'solution technicien', 'glpi': 'FAQ GLPI'}[item.source] ?? item.source }}</span>
+        {% if item.glpi_kb_id %}
+          <a class="small" href="{{ glpi_kb_url }}{{ item.glpi_kb_id }}" target="_blank">article #{{ item.glpi_kb_id }}</a>
+        {% endif %}
         {% if item.validated_count %}
           <span class="badge bg-green-lt" title="Utilisateurs dont le problème a été résolu">
             <i class="ti ti-thumb-up"></i> {{ item.validated_count }}
@@ -101,6 +114,31 @@
     if (data.error) throw new Error(data.error);
     return data;
   }
+
+  const importBtn = document.getElementById('kb-import-glpi');
+  const importStatus = document.getElementById('kb-import-status');
+  importBtn.onclick = async () => {
+    importBtn.disabled = true;
+    importStatus.className = 'mb-2 text-muted';
+    importStatus.textContent = '⏳ Import de la FAQ GLPI en cours…';
+    try {
+      const data = await post({ action: 'import_glpi' });
+      importStatus.className = 'alert alert-success mb-2';
+      importStatus.textContent = '✔ ' + data.message;
+      if (data.created || data.updated || data.deleted) {
+        const reload = document.createElement('a');
+        reload.href = window.location.pathname;
+        reload.className = 'ms-2';
+        reload.textContent = 'Recharger la liste';
+        importStatus.appendChild(reload);
+      }
+    } catch (e) {
+      importStatus.className = 'alert alert-danger mb-2';
+      importStatus.textContent = 'Erreur : ' + e.message;
+    } finally {
+      importBtn.disabled = false;
+    }
+  };
 
   document.querySelectorAll('.kb-item').forEach(card => {
     const view = card.querySelector('.js-view');

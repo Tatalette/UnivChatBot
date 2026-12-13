@@ -39,6 +39,7 @@ TemplateRenderer::getInstance()->display('@chatbot/kb.html.twig', [
     'total'      => $total,
     'pending'    => $pending,
     'review_url' => Plugin::getWebDir('chatbot') . '/front/review.php',
+    'glpi_kb_url' => $CFG_GLPI['root_doc'] . '/front/knowbaseitem.form.php?id=',
     'csrf_token' => Session::getNewCSRFToken(),
     'ajax_url'   => Plugin::getWebDir('chatbot') . '/ajax',
 ]);

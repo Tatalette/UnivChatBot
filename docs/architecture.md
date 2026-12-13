@@ -77,6 +77,13 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
   reçoivent un bonus, les réseaux sociaux sont ignorés.
 - **Reranking** : par serveur dédié si `RERANK_URL` est défini, sinon par similarité
   cosinus des embeddings (question vs passages).
+- **Import de la FAQ GLPI** : synchronisation à la demande (bouton dans *Base du
+  chatbot*), par l'API REST de GLPI. `qa.glpi_kb_id` relie la fiche à l'article,
+  `qa.glpi_date_mod` évite de réécraser une fiche dont l'article n'a pas changé.
+  Seuls les articles de la FAQ sont importés : les autres peuvent être des
+  procédures internes qu'il ne faut pas montrer aux utilisateurs. Le HTML des
+  articles est converti en texte (listes numérotées, puces, liens), les images
+  sont ignorées.
 - **Discussion à plusieurs tours** : chaque tour est une ligne `conversation`
   reliée au précédent (`parent_id`) ; `standalone_question` garde la question
   reformulée, utilisée pour la recherche, la relecture et le titre du ticket.

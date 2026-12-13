@@ -16,12 +16,16 @@ class Qa(Base):
     id = Column(Integer, primary_key=True)
     question = Column(Text, nullable=False)
     answer = Column(Text, nullable=False)
-    source = Column(String(20), default="manual")  # manual | web+llm | ticket
+    source = Column(String(20), default="manual")  # manual | web+llm | ticket | glpi
     embedding = Column(Vector(settings.embeddings_dim), nullable=False)
     validated_count = Column(Integer, default=0)  # nb d'utilisateurs satisfaits
     reviewed_by = Column(Integer)  # id GLPI du technicien qui l'a validée
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime)
+    # Fiche importée de la base de connaissances GLPI : id de l'article et date
+    # de sa dernière modification dans GLPI (pour ne réimporter que les changements)
+    glpi_kb_id = Column(Integer, unique=True)
+    glpi_date_mod = Column(DateTime)
 
 
 class Conversation(Base):

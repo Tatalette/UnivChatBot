@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     glpi_url: str
     glpi_app_token: str
     glpi_user_token: str
+    # Import de la base de connaissances GLPI : seuls les articles de la FAQ
+    # (publiés pour les utilisateurs) ; les autres peuvent être internes.
+    glpi_kb_faq_only: bool = True
 
     # Pipeline
     # KB : au-dessus de similarity_threshold, réponse acceptée directement ;

@@ -86,6 +86,13 @@ sinon `web+llm`). Avec : la réponse de la fiche existante est remplacée.
 - `PUT /kb/{qa_id}` : `{"editor_id": 4, "question": "…", "answer": "…"}`
   (une question modifiée est ré-encodée)
 - `DELETE /kb/{qa_id}`
+- `POST /kb/import-glpi` : synchronise avec la FAQ de la base de connaissances
+  GLPI (une fiche par article publié, question = titre). Réponse :
+  `{"created": 2, "updated": 1, "unchanged": 10, "deleted": 0, "ignored": 3, "message": "…"}`.
+  Un article modifié dans GLPI met sa fiche à jour ; un article supprimé, retiré
+  de la FAQ ou hors période de publication supprime sa fiche ; les articles
+  hors FAQ sont ignorés (`GLPI_KB_FAQ_ONLY=false` pour tout importer).
+  `502` si GLPI ou les embeddings sont injoignables (rien n'est modifié).
 
 ## Côté GLPI
 

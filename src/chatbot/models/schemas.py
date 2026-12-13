@@ -91,6 +91,7 @@ class KbItem(BaseModel):
     reviewed_by: Optional[int] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    glpi_kb_id: Optional[int] = None  # article GLPI d'origine (source « glpi »)
 
 
 class KbPage(BaseModel):
@@ -102,3 +103,13 @@ class KbUpdateIn(BaseModel):
     editor_id: int
     question: Optional[str] = Field(None, min_length=1, max_length=4000)
     answer: Optional[str] = Field(None, min_length=1)
+
+
+class KbImportOut(BaseModel):
+    ok: bool = True
+    created: int
+    updated: int
+    unchanged: int
+    deleted: int
+    ignored: int
+    message: str

@@ -44,6 +44,36 @@ class GlpiClient:
             r.raise_for_status()
             return r.json()
 
+    def _get(self, path: str, params: dict | None = None) -> httpx.Response:
+        """GET avec ré-ouverture de session si elle a expiré (401)."""
+        if not self._session_token:
+            self.init_session()
+        url = f"{self.base}/apirest.php/{path}"
+        with httpx.Client(timeout=http_timeout()) as client:
+            r = client.get(url, headers=self._headers(), params=params)
+            if r.status_code == 401:
+                self.init_session()
+                r = client.get(url, headers=self._headers(), params=params)
+            r.raise_for_status()
+            return r
+
+    def list_kb_articles(self, page_size: int = 200) -> list[dict]:
+        """Tous les articles de la base de connaissances visibles par le compte
+        de l'API. Lève une exception en cas d'échec : une liste partielle ferait
+        supprimer à tort des fiches importées."""
+        articles: list[dict] = []
+        while True:
+            r = self._get("KnowbaseItem", {
+                "range": f"{len(articles)}-{len(articles) + page_size - 1}",
+                "expand_dropdowns": "false",
+            })
+            batch = r.json() if r.content else []
+            articles.extend(batch)
+            # Content-Range : « 0-199/523 » ; absent ou vide = dernière page
+            total = int(r.headers.get("Content-Range", "/0").rsplit("/", 1)[-1] or 0)
+            if not batch or len(articles) >= total:
+                return articles
+
     def create_ticket(self, name: str, content: str, requester_id: int) -> int:
         payload = {
             "input": {
@@ -58,6 +88,10 @@ class GlpiClient:
 
 
 _glpi = GlpiClient()
+
+
+def list_kb_articles() -> list[dict]:
+    return _glpi.list_kb_articles()
 
 
 def _p(text: str) -> str:

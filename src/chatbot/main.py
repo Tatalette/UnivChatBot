@@ -19,6 +19,9 @@ MAX_INDEXED_DIM = 2000
 # modifie pas une table existante). Idempotent.
 MIGRATIONS = [
     "ALTER TABLE qa ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP",
+    "ALTER TABLE qa ADD COLUMN IF NOT EXISTS glpi_kb_id INTEGER",
+    "ALTER TABLE qa ADD COLUMN IF NOT EXISTS glpi_date_mod TIMESTAMP",
+    "CREATE UNIQUE INDEX IF NOT EXISTS qa_glpi_kb_id_key ON qa (glpi_kb_id)",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS merged_into INTEGER",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS technician_solution TEXT",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS solved_by INTEGER",

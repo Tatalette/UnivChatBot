@@ -10,6 +10,12 @@ if (!chatbot_is_technician()) {
 
 $qaId   = (int) ($_POST['qa_id'] ?? 0);
 $action = $_POST['action'] ?? '';
+
+if ($action === 'import_glpi') {
+    // Synchronisation avec la FAQ GLPI (peut prendre du temps : embeddings)
+    chatbot_forward(chatbot_api_call('/kb/import-glpi', [], 'POST', 280));
+}
+
 if ($qaId <= 0 || !in_array($action, ['update', 'delete'], true)) {
     chatbot_json_response(['error' => 'Paramètres invalides'], 400);
 }

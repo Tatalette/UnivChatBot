@@ -128,6 +128,13 @@ docker compose exec -T chatbot python - < scripts/seed_kb.py
 > Les Q/R de `seed_kb.py` sont des **exemples de démonstration** : à remplacer par
 > de vraies procédures de l'université.
 
+Pour reprendre la **base de connaissances de GLPI** : page *Assistance > Base du
+chatbot*, bouton **Importer la FAQ GLPI**. Chaque article publié dans la FAQ
+devient une fiche (les articles hors FAQ, souvent internes aux techniciens, sont
+ignorés). Relancer l'import reporte les modifications et suppressions faites
+dans GLPI ; une fiche corrigée dans le chatbot est conservée tant que l'article
+GLPI ne change pas.
+
 ## Vérifications
 
 ```bash
