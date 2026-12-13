@@ -64,11 +64,28 @@ def _p(text: str) -> str:
     return "<p>" + html.escape(text).replace("\n", "<br>") + "</p>"
 
 
-def create_ticket(question: str, proposed_answer: str, user_id: int) -> int:
-    content = (
-        "<p><strong>Question posée au chatbot :</strong></p>"
-        + _p(question)
-        + "<p><strong>Réponse proposée par le chatbot (refusée par l'utilisateur) :</strong></p>"
+def create_ticket(
+    question: str,
+    proposed_answer: str,
+    user_id: int,
+    user_message: str | None = None,
+    history: list[tuple[str, str]] | None = None,
+) -> int:
+    """Ticket au nom de l'utilisateur. `question` : question autonome (titre) ;
+    `user_message` : message tapé s'il diffère ; `history` : tours précédents
+    de la discussion [(message, réponse du chatbot)], du plus ancien au plus récent."""
+    content = "<p><strong>Question posée au chatbot :</strong></p>" + _p(question)
+    if user_message and user_message != question:
+        content += "<p><strong>Message de l'utilisateur :</strong></p>" + _p(user_message)
+    if history:
+        content += "<p><strong>Échange précédent avec le chatbot :</strong></p>"
+        for i, (q, a) in enumerate(history, 1):
+            content += (
+                f"<p><em>{i}. Utilisateur :</em></p>" + _p(q)
+                + "<p><em>Chatbot :</em></p>" + _p(a or "(aucune)")
+            )
+    content += (
+        "<p><strong>Réponse proposée par le chatbot (refusée par l'utilisateur) :</strong></p>"
         + _p(proposed_answer or "(aucune)")
     )
     return _glpi.create_ticket(

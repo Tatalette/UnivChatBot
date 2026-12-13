@@ -14,6 +14,9 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
      un technicien la valide (éventuellement après correction).
 4. Quand un technicien **résout un ticket** ouvert par le chatbot, sa solution
    part aussi en relecture : le chatbot **apprend des techniciens**.
+5. La discussion peut continuer (« ça ne marche toujours pas ») : le chatbot
+   tient compte des échanges précédents et ne repropose pas ce qui a échoué ;
+   un ticket ouvert en cours de discussion contient tout l'historique.
 
 Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md)
 

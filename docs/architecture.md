@@ -24,7 +24,13 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
 ## Cycle de vie d'une question
 
 ```
-/ask ──► KB : similarité cosinus de la meilleure fiche
+/ask ──► politesse (« Bonjour », « merci ») : réponse toute faite, rien n'est enregistré
+  │
+  ├─ suite de discussion (parent_id) : le LLM reformule le message en question
+  │  autonome (« toujours pas » -> « Mon VPN … affiche toujours une erreur de
+  │  passerelle ») ; fiches et pages déjà proposées dans la discussion écartées
+  ▼
+ KB : similarité cosinus de la meilleure fiche
           ├─ ≥ SIMILARITY_THRESHOLD (0,92)          : réponse "kb"
           ├─ ≥ KB_CANDIDATE_THRESHOLD (0,65)        : le LLM vérifie qu'une des
           │    3 meilleures fiches traite le MÊME problème → "kb" ou web
@@ -71,6 +77,11 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
   reçoivent un bonus, les réseaux sociaux sont ignorés.
 - **Reranking** : par serveur dédié si `RERANK_URL` est défini, sinon par similarité
   cosinus des embeddings (question vs passages).
+- **Discussion à plusieurs tours** : chaque tour est une ligne `conversation`
+  reliée au précédent (`parent_id`) ; `standalone_question` garde la question
+  reformulée, utilisée pour la recherche, la relecture et le titre du ticket.
+  Les fiches et pages déjà proposées sont écartées : sinon le modèle redonnait
+  les mêmes étapes, même avec la consigne de ne pas les répéter.
 - **Qwen 3 sans « réflexion »** : `LLM_NO_THINK=true` envoie
   `reasoning_effort: "none"` (Ollama ignore l'interrupteur `/no_think`). Sans ça,
   le modèle produit des centaines de jetons de raisonnement avant de répondre.

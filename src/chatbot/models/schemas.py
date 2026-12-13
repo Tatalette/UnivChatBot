@@ -7,13 +7,16 @@ from pydantic import BaseModel, Field
 class AskIn(BaseModel):
     question: str = Field(..., min_length=1, max_length=4000)
     glpi_user_id: int
+    # Tour précédent de la même discussion (suite : « ça ne marche toujours pas »)
+    parent_id: Optional[int] = None
 
 
 class AskOut(BaseModel):
-    status: Literal["found_in_kb", "proposed"]
+    # chat : simple politesse (« Bonjour », « merci »), rien n'est enregistré
+    status: Literal["found_in_kb", "proposed", "chat"]
     answer: str
-    source: Literal["kb", "web+llm"]
-    conversation_id: int
+    source: Literal["kb", "web+llm", "chat"]
+    conversation_id: Optional[int] = None
     web_sources: list[str] = []
 
 
@@ -46,7 +49,8 @@ class KbMatch(BaseModel):
 class ReviewItem(BaseModel):
     conversation_id: int
     glpi_user_id: int
-    question: str
+    question: str  # reformulée si c'est la suite d'une discussion
+    user_message: Optional[str] = None  # message tapé, s'il diffère
     answer_proposed: str
     source: Literal["kb", "web+llm"]
     user_status: Literal["proposed", "accepted", "rejected"]

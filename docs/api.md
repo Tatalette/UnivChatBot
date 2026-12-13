@@ -10,19 +10,29 @@ vérifie la session de l'utilisateur et transmet son id GLPI.
 
 ### `POST /ask`
 ```json
-{ "question": "Mon VPN ne marche pas", "glpi_user_id": 42 }
+{ "question": "Mon VPN ne marche pas", "glpi_user_id": 42, "parent_id": null }
 ```
+`parent_id` (optionnel) : `conversation_id` de la réponse précédente, pour une
+suite de discussion (« ça ne marche toujours pas »). Le message est alors
+reformulé en question autonome à partir des 3 derniers tours, une fiche de la
+base ou une page web déjà proposée dans la discussion n'est pas reproposée, et
+le LLM reçoit l'historique.
+
 Réponse :
 ```json
 {
-  "status": "found_in_kb | proposed",
+  "status": "found_in_kb | proposed | chat",
   "answer": "…",
-  "source": "kb | web+llm",
+  "source": "kb | web+llm | chat",
   "conversation_id": 12,
   "web_sources": ["https://…"]
 }
 ```
-`503` si le LLM est injoignable (VPN coupé…).
+`chat` : simple politesse (« Bonjour », « merci »), réponse toute faite,
+`conversation_id` nul, rien n'est enregistré.
+
+Erreurs : `404` si `parent_id` est inconnu ou appartient à un autre utilisateur,
+`503` si le LLM est injoignable.
 
 ### `POST /validate` – l'utilisateur accepte la réponse
 ```json
@@ -34,6 +44,8 @@ Réponse :
 ### `POST /reject` – l'utilisateur refuse la réponse
 Même entrée. Crée un ticket GLPI au nom de l'utilisateur et renvoie
 `{"ok": true, "ticket_id": 123}`. Une réponse `web+llm` passe aussi en relecture.
+Pour une suite de discussion, le ticket a pour titre la question reformulée et
+contient le message tapé ainsi que les échanges précédents (10 au plus).
 
 Erreurs : `404` conversation inconnue ou d'un autre utilisateur, `409` avis déjà donné,
 `502` GLPI injoignable.

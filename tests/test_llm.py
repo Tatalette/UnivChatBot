@@ -41,3 +41,24 @@ def test_plain_text_normalizes_numbering_and_code():
     assert out == "1. Lancez teams --trace dans un terminal.\n2. Redémarrez\n10. Fin"
     # Une ligne qui commence par une valeur n'est pas une étape
     assert llm._plain_text("5 GHz est plus rapide") == "5 GHz est plus rapide"
+
+
+def test_rewrite_question_keeps_first_line_and_falls_back():
+    with patch("chatbot.services.llm._chat", return_value="« Teams plante encore sur Ubuntu »\nExplication"):
+        assert llm.rewrite_question([("q", "a")], "encore") == "Teams plante encore sur Ubuntu"
+    with patch("chatbot.services.llm._chat", return_value="   "):
+        assert llm.rewrite_question([("q", "a")], "encore") == "encore"
+
+
+def test_generate_sends_history_as_turns():
+    with patch("chatbot.services.llm._chat", return_value="ok") as chat:
+        llm.generate("Q2", "ctx", [("Q1", "A" * 2000)])
+    messages = chat.call_args.args[0]
+    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
+    assert len(messages[2]["content"]) == llm.HISTORY_ANSWER_CHARS
+    assert "Q2" in messages[3]["content"]
+
+
+def test_plain_text_renumbers_continued_list():
+    assert llm._plain_text("6. Vérifiez le pare-feu\n7. Contactez un technicien") == \
+        "1. Vérifiez le pare-feu\n2. Contactez un technicien"

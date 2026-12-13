@@ -46,6 +46,12 @@
 
         <label class="form-label">Question</label>
         <textarea class="form-control mb-2 js-question" rows="2">{{ item.question }}</textarea>
+        {% if item.user_message %}
+          <div class="small text-muted mb-2">
+            Suite d'une discussion, l'utilisateur a écrit : « {{ item.user_message }} »
+            (question reformulée par l'IA ci-dessus)
+          </div>
+        {% endif %}
 
         <label class="form-label">
           Réponse {% if has_solution %}<span class="text-muted small">(solution du technicien)</span>{% endif %}

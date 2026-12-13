@@ -9,8 +9,11 @@
     <div class="card-body">
 
       <p class="text-muted">
-        Décrivez votre problème technique. Indiquez ensuite si la réponse vous a aidé :
-        si ce n'est pas le cas, un ticket est ouvert et un technicien prend le relais.
+        Décrivez votre problème technique. Vous pouvez préciser ou répondre à la
+        réponse (« ça ne marche toujours pas… ») : l'assistant tient compte de la
+        discussion. Indiquez si la réponse vous a aidé : si ce n'est pas le cas, un
+        ticket est ouvert et un technicien prend le relais. « Nouveau » démarre
+        une autre discussion.
       </p>
 
       <div id="chatbot-thread" class="mb-3"></div>
@@ -54,6 +57,9 @@
   const input    = document.getElementById('chatbot-input');
   const btnSend  = document.getElementById('chatbot-send');
   const btnReset = document.getElementById('chatbot-reset');
+  // Dernière réponse de la discussion en cours : envoyée avec le message
+  // suivant pour que l'assistant comprenne « ça ne marche toujours pas ».
+  let lastConversationId = null;
 
   function addBubble(role, text) {
     const div = document.createElement('div');
@@ -99,7 +105,7 @@
 
   function addActions(conversationId) {
     const wrap = document.createElement('div');
-    wrap.className = 'd-flex flex-wrap gap-2 mb-3';
+    wrap.className = 'd-flex flex-wrap gap-2 mb-3 chat-actions';
 
     const ok = document.createElement('button');
     ok.type = 'button';
@@ -150,13 +156,19 @@
     const loading = addBubble('info', '⏳ Recherche en cours…');
 
     try {
-      const data = await post('ask.php', { question: q });
+      const fields = { question: q };
+      if (lastConversationId) fields.parent_id = lastConversationId;
+      const data = await post('ask.php', fields);
       loading.remove();
       if (data.error) {
         addBubble('error', 'Erreur : ' + data.error);
         return;
       }
       const bubble = addBubble('bot', data.answer);
+      if (data.status === 'chat') return;  // simple politesse : pas d'avis demandé
+      // Une seule réponse en attente d'avis : la plus récente
+      thread.querySelectorAll('.chat-actions').forEach(w => w.remove());
+      lastConversationId = data.conversation_id;
       addSources(bubble, data.web_sources);
       addBubble('info', data.status === 'found_in_kb'
         ? 'Réponse issue de la base de connaissances. Cela résout-il votre problème ?'
@@ -176,6 +188,7 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) sendQuestion();
   });
   btnReset.addEventListener('click', () => {
+    lastConversationId = null;
     thread.innerHTML = '';
     input.value = '';
     input.focus();

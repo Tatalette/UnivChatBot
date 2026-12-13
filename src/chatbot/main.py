@@ -23,6 +23,9 @@ MIGRATIONS = [
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS technician_solution TEXT",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS solved_by INTEGER",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS question_embedding vector({dim})",
+    "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS parent_id INTEGER "
+    "REFERENCES conversation(id) ON DELETE SET NULL",
+    "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS standalone_question TEXT",
     "CREATE INDEX IF NOT EXISTS conversation_ticket_idx ON conversation (glpi_ticket_id)",
     "CREATE INDEX IF NOT EXISTS conversation_review_idx ON conversation (review_status)",
 ]

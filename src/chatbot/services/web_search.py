@@ -32,10 +32,10 @@ def _clean(raw: list[dict]) -> list[dict]:
         {
             "title": r.get("title", ""),
             "snippet": r.get("body", ""),
-            "url": r.get("href", ""),
+            "url": r.get("href", "").strip(),
         }
         for r in raw
-        if r.get("href", "").startswith(("http://", "https://")) and r.get("body")
+        if r.get("href", "").strip().startswith(("http://", "https://")) and r.get("body")
     ]
 
 

@@ -45,7 +45,12 @@ class Conversation(Base):
 
     id = Column(Integer, primary_key=True)
     glpi_user_id = Column(Integer, nullable=False)
-    question = Column(Text, nullable=False)
+    question = Column(Text, nullable=False)  # message tel que tapé
+    # Suite d'une conversation : tour précédent, et question reformulée pour
+    # être compréhensible seule (« ça ne marche toujours pas » ->
+    # « Teams ne se lance toujours pas sur Ubuntu après réinstallation »).
+    parent_id = Column(Integer, ForeignKey("conversation.id", ondelete="SET NULL"))
+    standalone_question = Column(Text)
     answer_proposed = Column(Text)
     source = Column(String(20))  # kb | web+llm
     qa_id = Column(Integer, ForeignKey("qa.id", ondelete="SET NULL"))
@@ -62,3 +67,8 @@ class Conversation(Base):
     # Embedding de la question : doublons en relecture, fiche KB la plus proche
     question_embedding = Column(Vector(settings.embeddings_dim))
     created_at = Column(DateTime, server_default=func.now())
+
+    @property
+    def search_question(self) -> str:
+        """Question compréhensible sans l'historique (recherche, relecture)."""
+        return self.standalone_question or self.question

@@ -31,7 +31,8 @@ from chatbot.services import kb
 router = APIRouter(prefix="/review")
 
 _SIMILAR_SQL = text("""
-    SELECT a.id AS conv_id, b.id AS other_id, b.question,
+    SELECT a.id AS conv_id, b.id AS other_id,
+           COALESCE(b.standalone_question, b.question) AS question,
            1 - (a.question_embedding <=> b.question_embedding) AS score
     FROM conversation a
     JOIN conversation b ON a.id <> b.id
@@ -117,7 +118,8 @@ def list_pending(db: Session = Depends(get_db)) -> list[ReviewItem]:
         items.append(ReviewItem(
             conversation_id=c.id,
             glpi_user_id=c.glpi_user_id,
-            question=c.question,
+            question=c.search_question,
+            user_message=c.question if c.standalone_question else None,
             answer_proposed=c.answer_proposed or "",
             source=c.source or "web+llm",
             user_status=c.status,
@@ -142,7 +144,7 @@ def approve(
     ajoutée à la base de connaissances, ou remplace la réponse d'une fiche."""
     conv = _pending(db, conversation_id)
     default_answer = conv.technician_solution or conv.answer_proposed or ""
-    question = (payload.question or conv.question).strip()
+    question = (payload.question or conv.search_question).strip()
     answer = (payload.answer or default_answer).strip()
     if not answer:
         raise HTTPException(422, "La réponse ne peut pas être vide")
