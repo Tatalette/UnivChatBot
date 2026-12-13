@@ -3,8 +3,16 @@
 Base : `http://localhost:8000` (depuis GLPI : `http://chatbot:8000`).
 Documentation interactive : `http://localhost:8000/docs`.
 
-Pas d'authentification : l'API n'est appelée que par le plugin GLPI, qui
-vérifie la session de l'utilisateur et transmet son id GLPI.
+L'API n'est appelée que par le plugin GLPI, qui vérifie la session de
+l'utilisateur et transmet son id GLPI. Chaque appel doit porter la clé
+partagée : en-tête `X-Chatbot-Key: <CHATBOT_API_KEY>` (sinon `401`), sauf
+`GET /health`. Le port 8000 n'est ouvert qu'en local (`127.0.0.1`).
+
+```bash
+curl -s -H "X-Chatbot-Key: $CHATBOT_API_KEY" localhost:8000/review/count
+```
+
+`/ask` est limité à 10 questions par utilisateur et par 5 minutes (`429` au-delà).
 
 ## Côté utilisateur
 

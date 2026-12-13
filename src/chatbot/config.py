@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     # DB
     database_url: str
 
+    # Clé partagée avec le plugin GLPI (en-tête X-Chatbot-Key), obligatoire
+    chatbot_api_key: str = ""
+    # Questions par utilisateur et par fenêtre (secondes) ; 0 = sans limite
+    ask_rate_limit: int = 10
+    ask_rate_window: float = 300.0
+
     # GLPI
     glpi_url: str
     glpi_app_token: str

@@ -30,7 +30,8 @@ function chatbot_api_call(string $path, ?array $payload = null, string $method =
         // < Timeout Apache (300 s)
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        // Clé partagée : l'API refuse tout appel qui ne vient pas du plugin
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'X-Chatbot-Key: ' . $config['api_key']],
         CURLOPT_CUSTOMREQUEST  => $method,
     ];
     if ($method !== 'GET') {

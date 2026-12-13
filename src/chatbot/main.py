@@ -1,10 +1,11 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
 from chatbot.api import ask, health, kb_admin, reject, review, tickets, validate
+from chatbot.api.security import WEAK_KEYS, require_api_key
 from chatbot.config import settings
 from chatbot.db.session import engine
 from chatbot.models.db import Base
@@ -76,6 +77,11 @@ def _sync_embedding_dim(conn) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.chatbot_api_key in WEAK_KEYS or len(settings.chatbot_api_key) < 16:
+        raise RuntimeError(
+            "CHATBOT_API_KEY absente ou trop faible (16 caractères minimum) : "
+            "générez-en une avec  python -c \"import secrets; print(secrets.token_urlsafe(32))\""
+        )
     # Extension pgvector + tables (idempotent)
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
@@ -97,10 +103,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Chatbot GLPI", version="0.4.0", lifespan=lifespan)
 
-app.include_router(health.router, tags=["health"])
-app.include_router(ask.router, tags=["utilisateur"])
-app.include_router(validate.router, tags=["utilisateur"])
-app.include_router(reject.router, tags=["utilisateur"])
-app.include_router(review.router, tags=["technicien"])
-app.include_router(kb_admin.router, tags=["technicien"])
-app.include_router(tickets.router, tags=["glpi"])
+app.include_router(health.router, tags=["health"])  # public : supervision
+_protected = [Depends(require_api_key)]
+app.include_router(ask.router, tags=["utilisateur"], dependencies=_protected)
+app.include_router(validate.router, tags=["utilisateur"], dependencies=_protected)
+app.include_router(reject.router, tags=["utilisateur"], dependencies=_protected)
+app.include_router(review.router, tags=["technicien"], dependencies=_protected)
+app.include_router(kb_admin.router, tags=["technicien"], dependencies=_protected)
+app.include_router(tickets.router, tags=["glpi"], dependencies=_protected)

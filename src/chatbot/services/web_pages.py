@@ -2,8 +2,10 @@
 les seuls extraits du moteur (2-3 lignes, souvent vagues), on télécharge les
 pages, on en extrait le texte principal, on le découpe en passages et on garde
 ceux qui répondent le mieux à la question."""
+import ipaddress
 import logging
 import re
+import socket
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -48,18 +50,53 @@ def is_trusted(url: str) -> bool:
     return _matches(domain(url), settings.web_trusted_domain_list)
 
 
+class UnsafeURL(Exception):
+    pass
+
+
+def check_public_url(url: str) -> None:
+    """Refuse les adresses internes (SSRF) : un résultat de recherche ou une
+    redirection vers http://glpi, localhost, 192.168.x.x… ferait lire au
+    chatbot des pages du réseau interne et les recopier dans une réponse."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise UnsafeURL(url)
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as e:
+        raise UnsafeURL(f"{url} : {e}") from e
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global or ip.is_multicast:
+            raise UnsafeURL(f"{url} -> {ip}")
+
+
+def _check_request(request: httpx.Request) -> None:
+    # Appelé pour chaque requête, redirections comprises
+    check_public_url(str(request.url))
+
+
 def _fetch_text(url: str) -> str:
-    """Texte principal d'une page, ou "" (page JavaScript, PDF, erreur…)."""
+    """Texte principal d'une page, ou "" (page JavaScript, PDF, adresse
+    interne, erreur…)."""
     try:
         with httpx.Client(
             timeout=httpx.Timeout(settings.web_fetch_timeout, connect=4.0),
             follow_redirects=True,
+            max_redirects=5,
+            event_hooks={"request": [_check_request]},
             headers={"User-Agent": USER_AGENT, "Accept-Language": "fr-FR,fr;q=0.9"},
-        ) as client:
-            r = client.get(url)
-        if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
-            return ""
-        html = r.text[:MAX_HTML_BYTES]
+        ) as client, client.stream("GET", url) as r:
+            if r.status_code != 200 or "html" not in r.headers.get("content-type", ""):
+                return ""
+            # Lecture arrêtée à MAX_HTML_BYTES : une page énorme n'est pas
+            # téléchargée en entier
+            body = b""
+            for part in r.iter_bytes():
+                body += part
+                if len(body) >= MAX_HTML_BYTES:
+                    break
+            html = body[:MAX_HTML_BYTES].decode(r.encoding or "utf-8", errors="replace")
         return trafilatura.extract(html, include_comments=False, include_tables=True) or ""
     except Exception as e:
         log.info("Page illisible %s : %s", url, type(e).__name__)

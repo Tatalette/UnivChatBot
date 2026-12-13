@@ -18,7 +18,7 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
    tient compte des échanges précédents et ne repropose pas ce qui a échoué ;
    un ticket ouvert en cours de discussion contient tout l'historique.
 
-Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md)
+Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md) · Sécurité : [docs/securite.md](docs/securite.md)
 
 > **Branche `LLMLocal`** : toute l'IA tourne en local avec Ollama, sans VPN.
 > La branche `main` utilise les serveurs d'IA de l'université (VPN requis) ;
@@ -76,13 +76,19 @@ de démarrer (les vecteurs existants seraient incompatibles).
 
 ```bash
 cp .env.example .env
+# Dans .env, remplacer les « changeme » AVANT le premier démarrage :
+#   CHATBOT_API_KEY  (python -c "import secrets; print(secrets.token_urlsafe(32))")
+#   POSTGRES_PASSWORD, GLPI_DB_PASSWORD, GLPI_DB_ROOT_PASSWORD
 docker compose up -d --build
 ```
+
+L'API refuse de démarrer sans `CHATBOT_API_KEY` (16 caractères minimum) :
+c'est la clé que le plugin GLPI envoie à chaque appel. Voir [docs/securite.md](docs/securite.md).
 
 ### 1. Installer GLPI (première fois)
 
 Ouvrir http://localhost:8080 et suivre l'assistant :
-serveur SQL `glpi-db`, utilisateur `glpi`, mot de passe `glpipass`, base `glpidb`.
+serveur SQL `glpi-db`, utilisateur `glpi`, mot de passe = `GLPI_DB_PASSWORD`, base `glpidb`.
 Comptes par défaut : `glpi/glpi` (super-admin), `tech/tech`, `normal/normal`, `post-only/post-only`.
 
 > GLPI est figé en **10.0.28** dans `docker-compose.yml` : le plugin cible GLPI 10.0.
