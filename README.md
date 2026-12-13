@@ -147,8 +147,7 @@ GLPI ne change pas.
 ## Vérifications
 
 ```bash
-curl -s localhost:8000/health | jq      # tout doit être "ok" (ollama_models compris)
-./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
+curl -s localhost:8000/health | jq   # tout doit être "ok" (ollama_models compris)
 ```
 
 Évaluation complète (25 questions : bonnes fiches, problèmes voisins qui
@@ -184,7 +183,7 @@ docker compose run --rm -v ./tests:/app/tests -w /app chatbot python -m pytest -
 
 ```
 src/chatbot/          API FastAPI (pipeline, KB, relecture, tickets GLPI)
-plugins_glpi/chatbot/ plugin GLPI (pages chat + relecture, appels AJAX)
-scripts/              seed de la KB, smoke test, connexion VPN
+plugins_glpi/chatbot/ plugin GLPI (chat, relecture, base, statistiques, appels AJAX)
+scripts/              seed de la KB, évaluation, préparation de la démo, connexion VPN (branche main)
 tests/                tests pytest
 ```
