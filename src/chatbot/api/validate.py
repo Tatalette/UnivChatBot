@@ -19,11 +19,10 @@ def validate(payload: ActionIn, db: Session = Depends(get_db)) -> ActionOut:
         # Réponse déjà validée par un technicien : on compte juste la satisfaction
         if conv.qa_id and (qa := db.get(Qa, conv.qa_id)):
             qa.validated_count = (qa.validated_count or 0) + 1
-        message = "Merci pour votre retour."
     else:
         # Nouvelle réponse : elle n'entre dans la KB qu'après relecture technicien
         conv.review_status = "pending"
-        message = "Merci ! Un technicien va vérifier cette réponse avant de l'enregistrer."
 
     db.commit()
-    return ActionOut(ok=True, message=message)
+    # Même message dans les deux cas : la relecture technicien reste interne
+    return ActionOut(ok=True, message="Merci pour votre retour.")
