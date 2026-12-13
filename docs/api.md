@@ -102,6 +102,16 @@ sinon `web+llm`). Avec : la réponse de la fiche existante est remplacée.
   hors FAQ sont ignorés (`GLPI_KB_FAQ_ONLY=false` pour tout importer).
   `502` si GLPI ou les embeddings sont injoignables (rien n'est modifié).
 
+### `GET /stats?days=30`
+Tableau de bord (page *Statistiques chatbot*), `days` entre 1 et 365 :
+`totals` (questions, acceptées, refusées, sans avis, tickets, `resolution_rate`
+= acceptées / (acceptées + refusées), `kb_share`), `by_source` (`kb` et `web`,
+avec temps de réponse médian et 90e centile en ms), `per_day` (tous les jours de
+la période, même vides), `top_qa` (fiches les plus acceptées), `kb.by_source`
+(fiches par origine et ajoutées sur la période), `review` (en attente, décisions
+de la période), `recent_rejected` (5 derniers refus). Les politesses ne sont pas
+enregistrées, donc pas comptées.
+
 ## Côté GLPI
 
 ### `POST /tickets/{ticket_id}/solution`

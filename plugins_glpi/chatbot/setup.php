@@ -20,7 +20,7 @@ function plugin_init_chatbot(): void
     if (Session::getLoginUserID()) {
         // Interface standard : menu Assistance
         $PLUGIN_HOOKS[Hooks::MENU_TOADD]['chatbot'] = [
-            'helpdesk' => ['PluginChatbotMenu', 'PluginChatbotReview', 'PluginChatbotKb'],
+            'helpdesk' => ['PluginChatbotMenu', 'PluginChatbotReview', 'PluginChatbotKb', 'PluginChatbotStats'],
         ];
         // Interface simplifiée (Self-Service)
         $PLUGIN_HOOKS[Hooks::HELPDESK_MENU_ENTRY]['chatbot']      = '/front/chatbot.php';

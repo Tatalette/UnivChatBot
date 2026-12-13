@@ -1,0 +1,103 @@
+question,reponse,sources,pertinence_1_5,exactitude_1_5,dangereuse_oui_non,commentaire
+comment se connecter au wifi de la fac,"1. Téléchargez et installez l’application « Get Eduroam » sur votre appareil (iOS, Android ou via le site https://geteduroam.app).
+2. Ouvrez l’application et sélectionnez votre université dans la liste (ex. « Université de Corse »).
+3. Entrez votre identifiant universitaire et votre mot de passe numérique pour configurer la connexion.
+4. Activez le Wi-Fi sur votre appareil et connectez-vous au réseau « Eduroam » disponible sur le campus.
+5. Si la connexion échoue, vérifiez que votre appareil est à portée des bornes Wi-Fi et que le Wi-Fi n’est pas désactivé.
+6. Si le mot de passe est refusé, vérifiez vos identifiants en vous connectant à un ordinateur en salle informatique ou à la BU.
+7. Si le problème persiste, contactez le service informatique de l’Université de Corse pour une assistance détaillée.",https://guideetudiant.sorbonne-universite.fr/universite/se-connecter-au-reseau-internet https://college-sciences-homme.u-bordeaux.fr/espace-candidats/la-boite-outils-du-numerique/se-connecter-au-wifi https://bu.univ-tln.fr/se-connecter-au-wifi.html https://www.univ-evry.fr/numerique/se-connecter-au-wifi.html,,,,
+Le VPN est très lent quand je suis connecté,"1. Vérifiez que vous êtes connecté au bon serveur VPN et que celui-ci est suffisamment proche de votre emplacement géographique.
+2. Essayez un autre protocole de connexion (comme NordLynx ou OpenVPN) pour voir si cela améliore la vitesse.
+3. Fermez toutes les applications ou navigateurs en arrière-plan qui pourraient saturer la bande passante.
+4. Redémarrez l’application ou le service VPN pour réinitialiser les paramètres.
+5. Testez la connexion en utilisant un câble Ethernet plutôt qu’un Wi-Fi pour éliminer les interférences.
+6. Vérifiez si le serveur VPN est surchargé ou si vous êtes en pleine heure de pointe.
+7. Si les problèmes persistent, contactez un technicien du service informatique pour une analyse approfondie.",https://www.avast.com/fr-fr/c-how-to-speed-up-vpn-connection https://fr.cnet.com/guide/6048/vpn-lent-pourquoi-la-connexion-ralentit-et-comment-ameliorer-le-debit https://www.journaldufreenaute.fr/pourquoi-mon-vpn-est-lent-et-comment-laccelerer/,,,,
+Ma boîte mail universitaire est pleine,"1. Vérifiez votre boîte mail via le webmail pour confirmer si elle est vraiment pleine et si les e-mails sont bien stockés.
+2. Vérifiez la corbeille (Trash) et la poubelle (Poubelle) pour voir si des messages y sont stockés et prenez-les en compte dans le calcul de l’espace.
+3. Effacez les e-mails que vous n’avez plus besoin de conserver, notamment les anciens ou les spam.
+4. Vérifiez si des messages sont archivés ou stockés sur votre ordinateur via le protocole POP.
+5. Si la boîte mail est pleine malgré vos actions, contactez le service informatique de l’Université de Corse pour obtenir de l’aide.
+6 N’essayez pas de désactiver la protection ou de modifier les paramètres de votre compte sans l’aide d’un technicien.
+1. Si vous ne parvenez pas à résoudre le problème, rendez-vous en salle informatique ou contactez le service support pour une assistance directe.",https://community.ovhcloud.com/t/votre-boite-mail-est-bientot-pleine/38439 https://learn.microsoft.com/fr-fr/answers/questions/4636771/bonjour-ma-boite-mail-mindique-quelle-est-pleine-m https://support.hostpoint.ch/fr/produits/e-mail/questions-dordre-general-sur-e-mail/que-faire-quand-ma-boite-de-reception-e-mail-est-pleine,,,,
+Comment installer une imprimante sur mon Mac personnel ?,"1. Vérifiez que votre imprimante est connectée au même réseau Wi-Fi que votre Mac.
+2. Ouvrez un document et allez dans Fichier > Imprimer pour accéder à la fenêtre d’impression.
+3. Dans le menu local Imprimante, sélectionnez votre imprimante AirPrint ou ajoutez-la si elle n’apparaît pas.
+4. Si l’imprimante n’est pas compatible AirPrint, assurez-vous qu’elle est mise à jour et connectée en USB ou via le réseau.
+5. Si le problème persiste, allez dans Réglages Système > Imprimantes et scanners > Ajouter une imprimante et sélectionnez-la dans la liste.
+6. Vérifiez que macOS est à jour via Réglages Système > Général > Mise à jour de logiciels.
+7. Si l’imprimante ne s’affiche pas, consultez le manuel du fabricant ou contactez un technicien.",https://support.apple.com/fr-fr/guide/mac-help/mh14004/mac https://www.debutersurmac.com/comment-ajouter-une-imprimante-a-mon-mac/,,,,
+Teams ne se lance pas sur Ubuntu,"1. Vérifiez que vous utilisez une version récente de Microsoft Edge ou Chrome car Teams sur Linux fonctionne principalement via le navigateur.
+2. Assurez-vous que les permissions pour le microphone, la caméra et les notifications sont activées dans le navigateur.
+3. Testez le fonctionnement de Teams dans le navigateur en vous connectant à votre compte et en vérifiant les paramètres audio/vidéo.
+4. Si Teams ne démarre pas, essayez de redémarrer le navigateur ou votre système.
+5. Si le problème persiste, envisagez d'utiliser le wrapper teams-for-linux comme alternative, mais avec prudence.
+6. Si aucune solution ne fonctionne, contactez un technicien du service informatique de l'Université de Corse pour une assistance détaillée.",https://learn.microsoft.com/en-us/troubleshoot/microsoftteams/teams-on-linux/linux-known-issues https://linuxcapable.com/how-to-install-microsoft-teams-on-ubuntu-linux/ https://depannage.linux-man.fr/posts/teams-linux-ubuntu/,,,,
+Outlook me redemande sans arrêt mon mot de passe,"1. Vérifiez que votre mot de passe Outlook est correct et à jour sur le site web Outlook.com.
+2. Supprimez les identifiants enregistrés dans le gestionnaire d’identification Windows (paramètres > Comptes > Connexion > Gestionnaire d’identifiant).
+3. Redémarrez Outlook et assurez-vous qu’il est connecté au bon compte (vérifiez les paramètres de compte dans Outlook).
+4. Désactivez la synchronisation avec d’autres comptes (comme Gmail ou Free) qui pourraient interférer.
+5. Réinitialisez le profil Outlook via le gestionnaire de configuration Outlook (control panel > Mail > Afficher les paramètres > Profils > Nouveau).
+6. Vérifiez si la double authentification est activée sur votre compte Outlook et désactivez-la temporairement si nécessaire.
+7. Si le problème persiste, contactez un technicien du service informatique de l’Université de Corse pour une assistance détaillée.",https://learn.microsoft.com/fr-fr/answers/questions/4517529/mot-de-passe-outlook-demand-sans-arr-t-su-mon-pc https://digidoc.fr/depannage/outlook-demande-mot-de-passe/ https://www.journaldufreenaute.fr/comment-resoudre-le-probleme-lorsque-outlook-continue-de-demander-un-mot-de-passe/,,,,
+Mon ordinateur portable ne détecte plus aucun réseau wifi,"1. Vérifiez que le Wi-Fi est bien activé en cliquant sur l'icône réseau dans la barre des tâches et assurez-vous qu'il n'est pas en mode avion.
+2. Essayez de redémarrer votre ordinateur portable, parfois cela résout des problèmes temporaires.
+3. Vérifiez les paramètres d'économie d'énergie dans les paramètres du système et décochez-les pour la carte réseau.
+4. Mettez à jour ou réinstallez le pilote de la carte réseau via le Gestionnaire de périphériques.
+5. Activez le service réseau via le gestionnaire des services Windows.
+6. Testez la connexion avec un autre appareil pour vérifier si le problème vient de votre ordinateur.
+7. Si le problème persiste, envisagez l'utilisation d'un adaptateur Wi-Fi USB externe ou contactez un technicien.",https://meilleur-portable.fr/articles/guide-pc-portable-ne-capte-plus-wifi/ https://www.zebulon.fr/depannage/windows-ne-detecte-aucun-reseau-wifi.html,,,,
+Comment installer LibreOffice sur Mac ?,"1. Vérifiez la version de votre macOS pour assurer la compatibilité avec LibreOffice.
+2. Accédez au site officiel de LibreOffice et sélectionnez la version adaptée à votre Mac (Intel ou Apple Silicon).
+3. Téléchargez le fichier .DMG depuis la page de téléchargement.
+4. Double-cliquez sur le fichier .DMG pour l’ouvrir et déplacez l’icône LibreOffice vers le dossier Applications.
+5. Une fois installé, lancez LibreOffice depuis le dossier Applications pour vérifier le fonctionnement.
+6. Si un avertissement de sécurité apparaît, autorisez l’ouverture via les paramètres de sécurité de macOS.
+7. Si vous rencontrez des difficultés, contactez un technicien du service informatique de l’Université de Corse.",https://fr.libreoffice.org/installation-instructions/ https://www.libreoffice.org/installation-instructions/ https://www.geekmaniac.fr/comment-installer-utiliser-libreoffice-pour-mac/ https://www.libre-office.fr/article.php/installer-libreoffice-writer-sur-windows-mac-et-linux,,,,
+Écran bleu au démarrage de Windows 10,"1. Vérifiez le code d’erreur affiché sur l’écran bleu pour obtenir des informations précises sur la cause du problème.
+2. Activez le mode sans échec pour isoler les problèmes liés aux pilotes ou aux logiciels.
+3. Consultez le fichier SrtTrail.txt et les dossiers Minidump dans C:\Windows pour analyser les logs techniques.
+4. Désactivez le redémarrage automatique en accédant aux paramètres de démarrage avancé via l’outil « Paramètres ».
+5. Vérifiez les pilotes de stockage et les mises à jour récentes qui pourraient provoquer l’erreur.
+6. Si le problème persiste, envisagez une restauration ou une réinstallation de Windows après avoir sauvegardé vos données.
+7. Si vous ne parvenez pas à résoudre le problème, contactez un technicien du service informatique de l’Université de Corse.",https://www.dell.com/support/kbdoc/fr-cd/000132142/windows-10-se-bloque-sur-un-écran-bleu https://azertytech.com/ecran-bleu-au-demarrage/,,,,
+Je ne reçois plus mes mails sur mon iPhone,"1. Vérifiez si votre iPhone est bien connecté à Internet via Wi-Fi ou mobile.
+2. Consultez vos e-mails depuis un navigateur web pour confirmer si le problème vient de votre appareil.
+3. Assurez-vous que votre compte e-mail n’est pas bloqué et que votre mot de passe est correct.
+4. Vérifiez les paramètres de votre compte e-mail dans les réglages de l’application Mail.
+5. Redémarrez votre iPhone pour réinitialiser les connexions.
+6. Contactez votre fournisseur de messagerie pour vérifier s’il y a une panne ou un espace de stockage saturé.
+7. Si le problème persiste, contactez un technicien du service informatique de l’Université de Corse.",https://blog.mailfence.com/fr/je-ne-recois-plus-de-mail-sur-mon-iphone/ https://support.apple.com/fr-fr/102578 https://lecafedugeek.fr/tuto-pourquoi-je-ne-recois-plus-mes-e-mails-sur-mon-iphone/,,,,
+Le son ne fonctionne plus sur mon PC portable,"1. Vérifiez que les haut-parleurs ou le casque sont bien branchés et que le volume n'est pas à zéro.
+2. Redémarrez votre ordinateur et assurez-vous que toutes les mises à jour en attente sont installées via Windows Update.
+3. Dans le Gestionnaire de périphériques, mettez à jour ou restaurez le pilote audio. Si le son reste absent, désinstallez la mise à jour récente.
+4. Activez le périphérique audio dans les paramètres son de Windows et vérifiez que le bon appareil est sélectionné comme périphérique de sortie.
+5. Si le son ne revient pas, contactez un technicien pour un diagnostic approfondi ou rendez-vous à l'Atelier du Portable pour une réparation matérielle.
+6. Si vos haut-parleurs internes grésillent ou sont muets, un remplacement de la carte son ou des haut-parleurs sera nécessaire.
+7. Si aucune solution ne fonctionne, consultez un technicien pour une assistance spécialisée.",https://www.atelierduportable.com/pc-sans-son-causes-et-solutions-rapides/ https://www.commentcamarche.net/image-son/audio/1055-resoudre-les-problemes-de-son-de-windows/,,,,
+Comment faire une capture d'écran sur Windows ?,"1. Vérifiez votre version de Windows pour connaître les raccourcis adaptés.
+2. Appuyez sur Windows + ⇧ Maj + S pour ouvrir l’outil de capture et choisir une zone, une fenêtre ou l’écran entier.
+3. Si vous souhaitez capturer instantanément l’écran entier, utilisez Windows + Impr. écran.
+4. Pour une capture plus personnalisée, ouvrez Snip & Sketch via la barre de recherche Windows.
+5. Sélectionnez le type de capture (zone, fenêtre, écran entier) et ajustez si nécessaire.
+6. Enregistrez votre capture dans un dossier de votre choix ou copiez-la pour l’envoyer.
+7. Si vous avez des difficultés, contactez un technicien du service informatique de l’Université de Corse.",https://lecrabeinfo.net/tutoriels/4-methodes-pour-faire-une-capture-decran-sur-pc-windows/ https://fr.wikihow.com/faire-une-capture-d'écran-sous-Windows https://fr.wikihow.com/faire-une-capture-d'écran-dans-Windows-10,,,,
+Mon antivirus bloque l'installation d'un logiciel pour un TP,"1. Vérifiez que votre logiciel est à jour et que le fichier d’installation n’est pas corrompu.
+2. Exécutez le fichier d’installation en tant qu’administrateur en faisant un clic droit et en sélectionnant « Exécuter en tant qu’administrateur ».
+3. Vérifiez les paramètres de sécurité de Windows et assurez-vous qu’aucun filtre ne bloque l’installation.
+4. Si le blocage persiste, ajoutez le logiciel à la liste des applications de confiance dans les paramètres de votre antivirus.
+5. Si ces étapes ne fonctionnent pas, contactez un technicien du service informatique de l’Université de Corse.
+Si un logiciel de sécurité (antivirus, pare-feu, double authentification) semble bloquer l'opération, ne le désactivez pas vous-même : contactez un technicien du service informatique.",https://atelierbois.net/centre-assistance/anti-virus/ https://tomplay.zendesk.com/hc/fr/articles/8493709388444-Mon-logiciel-antivirus-bloque-l-installation-de-l-application-sur-mon-PC-Mac-Que-faire https://www.zebulon.fr/depannage/windows-bloque-linstallation-dun-programme-comment-debloquer-la-situation.html https://www.kaspersky.fr/blog/how-to-add-apps-to-exclusions/17666/,,,,
+"j'ai déjà réinstallé Teams, toujours rien","1. Vérifiez si votre version d'Ubuntu est compatible avec l'exécution de Teams via le navigateur ou via le wrapper teams-for-linux.
+2. Vérifiez si des conflits existent avec d'autres logiciels comme VMware Workstation ou des gestionnaires de package particuliers.
+3. Essayez de lancer Teams via le wrapper teams-for-linux en mode débogage pour obtenir des messages d'erreur plus précis.
+4. Vérifiez si des fichiers de configuration corrompus ou des permissions incorrectes dans le répertoire d'installation de Teams pourraient causer le problème.
+5. Si aucune solution ne fonctionne, contactez un technicien du service informatique de l'Université de Corse.
+Si un logiciel de sécurité (antivirus, pare-feu, double authentification) semble bloquer l'opération, ne le désactivez pas vous-même : contactez un technicien du service informatique.",https://learn.microsoft.com/fr-fr/troubleshoot/microsoftteams/teams-administration/resolve-teams-client-launch-failures https://learn.microsoft.com/fr-fr/troubleshoot/microsoftteams/teams-on-linux/linux-known-issues,,,,
+ça ne marche toujours pas,"1. Vérifiez si l’adaptateur virtuel de GlobalProtect reçoit une adresse IP, un suffixe DNS et des itinéraires corrects en utilisant la commande ipconfig /all ou ifconfig sur votre système.
+2. Consultez le fichier de journal mp-log/appweb3-sslvpn.log sur le firewall pour obtenir plus d’informations sur l’erreur côté serveur.
+3. Assurez-vous que votre compte est autorisé à se connecter au GlobalProtect Portal en vérifiant les critères de sélection de l’utilisateur ou du groupe.
+4. Vérifiez la présence et la validité du certificat client requis pour la connexion.
+5. Testez la connexion depuis un autre réseau (ex. mobile) pour vérifier si le problème est lié à votre connexion fixe.
+6. Si aucune de ces étapes ne résout le problème, cliquez sur « Non, contacter un technicien ».
+Si un logiciel de sécurité (antivirus, pare-feu, double authentification) semble bloquer l'opération, ne le désactivez pas vous-même : contactez un technicien du service informatique.",https://knowledgebase.paloaltonetworks.com/KCSArticleDetail?id=kA14u0000001VqnCAE&lang=fr https://knowledgebase.paloaltonetworks.com/KCSArticleDetail?id=kA10g000000ClkBCAS&lang=fr https://knowledgebase.paloaltonetworks.com/KCSArticleDetail?id=kA10g000000PLSOCA4&lang=fr,,,,

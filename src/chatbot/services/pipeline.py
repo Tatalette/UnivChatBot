@@ -109,6 +109,7 @@ def _standalone(history: list[tuple[str, str]], question: str, parent: Conversat
 
 
 def ask(db: Session, question: str, glpi_user_id: int, parent_id: int | None = None) -> AskOut:
+    started = time.perf_counter()
     question = question.strip()
 
     # 0. Simple politesse : réponse immédiate, rien n'est enregistré
@@ -144,6 +145,7 @@ def ask(db: Session, question: str, glpi_user_id: int, parent_id: int | None = N
             standalone_question=search_q if search_q.lower() != question.lower() else None,
             status="proposed",
             question_embedding=qvec,
+            response_ms=int((time.perf_counter() - started) * 1000),
             **fields,
         )
         db.add(conv)

@@ -1,5 +1,6 @@
 import logging
 import re
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from ddgs import DDGS
 
@@ -7,10 +8,12 @@ from chatbot.config import settings
 
 log = logging.getLogger(__name__)
 
-# Les moteurs échouent ponctuellement, et les phrases longues en langage parlé
-# échouent plus souvent. Chaque essai change de moteur (web_search_backends) ;
-# 1er essai : question telle quelle ; suivants : version simplifiée.
-ATTEMPTS = 3
+# Chaque moteur échoue souvent, au hasard (blocage des requêtes en rafale) :
+# sur l'évaluation, un moteur à la fois laissait 5 questions sur 15 sans
+# source. On interroge donc tous les moteurs (web_search_backends) en
+# parallèle et on garde le premier résultat non vide ; si tous échouent,
+# seconde tournée avec la version simplifiée de la question.
+ROUNDS = 2
 
 # Mots vides retirés de la version simplifiée (les négations sont gardées :
 # « ne marche pas » n'a pas le même sens que « marche »)
@@ -47,24 +50,45 @@ def simplify(query: str) -> str:
     return " ".join(kept) or query
 
 
+def _query(q: str, n: int, backend: str) -> list[dict]:
+    return _clean(DDGS().text(q, region="fr-fr", max_results=n, backend=backend) or [])
+
+
+def _first_results(q: str, n: int, backends: list[str]) -> tuple[list[dict], str | None]:
+    """Premier résultat non vide parmi les moteurs interrogés en parallèle."""
+    pool = ThreadPoolExecutor(max_workers=len(backends))
+    pending = {pool.submit(_query, q, n, b): b for b in backends}
+    try:
+        while pending:
+            done, _ = wait(pending, timeout=settings.web_search_timeout,
+                           return_when=FIRST_COMPLETED)
+            if not done:
+                log.warning("Recherche web : délai dépassé (%s)", ", ".join(pending.values()))
+                break
+            for future in done:
+                backend = pending.pop(future)
+                try:
+                    results = future.result()
+                except Exception as e:
+                    log.info("Recherche web (%s) : %s", backend, e)
+                    continue
+                if results:
+                    return results, backend
+    finally:
+        # Les moteurs encore en cours finissent en arrière-plan, sans nous retenir
+        pool.shutdown(wait=False, cancel_futures=True)
+    return [], None
+
+
 def search(query: str, n: int | None = None) -> list[dict]:
     """Recherche web via `ddgs`. Optionnelle : en cas d'échec (rate limit,
     pas d'accès Internet), on renvoie une liste vide."""
     n = n or settings.web_top_n
-    simple = simplify(query)
     backends = settings.web_search_backend_list
-    for attempt in range(1, ATTEMPTS + 1):
-        q = query if attempt == 1 else simple
-        backend = backends[(attempt - 1) % len(backends)]
-        try:
-            results = _clean(
-                DDGS().text(q, region="fr-fr", max_results=n, backend=backend) or []
-            )
-        except Exception as e:
-            log.warning("Recherche web (essai %d/%d, %s) : %s", attempt, ATTEMPTS, backend, e)
-            continue
+    for attempt, q in enumerate((query, simplify(query))[:ROUNDS], 1):
+        results, backend = _first_results(q, n, backends)
         if results:
+            log.info("Recherche web : %d résultats (%s, tournée %d)", len(results), backend, attempt)
             return results
-        log.warning("Recherche web (essai %d/%d, %s) : aucun résultat exploitable",
-                    attempt, ATTEMPTS, backend)
+        log.warning("Recherche web (tournée %d/%d) : aucun moteur n'a répondu", attempt, ROUNDS)
     return []

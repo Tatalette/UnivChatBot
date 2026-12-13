@@ -1,0 +1,501 @@
+<div class="cbs-root container-fluid py-3" id="cbs-root">
+
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h2 class="mb-0"><i class="ti ti-chart-bar me-2"></i>Statistiques du chatbot</h2>
+    {# Filtre unique, au-dessus de tout ce qu'il délimite #}
+    <div class="btn-group" role="group" aria-label="Période">
+      {% for d in [7, 30, 90] %}
+        <a href="?days={{ d }}" class="btn btn-sm {{ d == days ? 'btn-primary' : 'btn-outline-secondary' }}"
+           {% if d == days %}aria-current="true"{% endif %}>{{ d }} jours</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if error %}
+    <div class="alert alert-danger">Service chatbot injoignable : {{ error }}</div>
+  {% else %}
+    {% set t = stats.totals %}
+    {% set kb = stats.by_source.kb %}
+    {% set web = stats.by_source.web %}
+
+    {# --- Indicateurs clés ------------------------------------------------ #}
+    <div class="cbs-kpis mb-3">
+      <div class="card cbs-tile cbs-hero">
+        <div class="cbs-label">Problèmes résolus sans technicien</div>
+        <div class="cbs-hero-value">{{ t.resolution_rate is null ? '–' : (t.resolution_rate * 100)|round ~ ' %' }}</div>
+        <div class="cbs-sub">{{ t.accepted }} sur {{ t.accepted + t.rejected }} réponses ayant reçu un avis</div>
+      </div>
+      <div class="card cbs-tile">
+        <div class="cbs-label">Questions posées</div>
+        <div class="cbs-value">{{ t.questions }}</div>
+        <div class="cbs-sub">{{ t.no_feedback }} sans avis de l'utilisateur</div>
+      </div>
+      <div class="card cbs-tile">
+        <div class="cbs-label">Servies par la base</div>
+        <div class="cbs-value">{{ t.kb_share is null ? '–' : (t.kb_share * 100)|round ~ ' %' }}</div>
+        <div class="cbs-sub">{{ kb.questions }} sans recherche web ni IA</div>
+      </div>
+      <div class="card cbs-tile">
+        <div class="cbs-label">Tickets ouverts</div>
+        <div class="cbs-value">{{ t.tickets }}</div>
+        <div class="cbs-sub">réponses refusées par l'utilisateur</div>
+      </div>
+      <a class="card cbs-tile cbs-link" href="{{ review_url }}">
+        <div class="cbs-label">À relire</div>
+        <div class="cbs-value">{{ stats.review.pending }}</div>
+        <div class="cbs-sub">nouvelles réponses et solutions de tickets</div>
+      </a>
+      <div class="card cbs-tile">
+        <div class="cbs-label">Temps de réponse médian</div>
+        <div class="cbs-value cbs-value-sm">
+          <div><span class="js-ms" data-ms="{{ kb.median_ms }}"></span> <span class="cbs-unit">base</span></div>
+          <div><span class="js-ms" data-ms="{{ web.median_ms }}"></span> <span class="cbs-unit">IA + web</span></div>
+        </div>
+        {% if web.p90_ms is not null %}
+          <div class="cbs-sub">IA + web : 9 sur 10 en moins de <span class="js-ms" data-ms="{{ web.p90_ms }}"></span></div>
+        {% else %}
+          <div class="cbs-sub">mesuré à partir des nouvelles questions</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if t.questions == 0 %}
+      <div class="alert alert-info">Aucune question sur les {{ days }} derniers jours.</div>
+    {% endif %}
+
+    <div class="row g-3">
+      {# --- Questions par jour ------------------------------------------ #}
+      <div class="col-12 col-xl-8">
+        <figure class="card h-100 mb-0">
+          <div class="card-body">
+            <figcaption class="cbs-title">Questions par jour</figcaption>
+            <div class="cbs-subtitle">Selon l'origine de la réponse</div>
+            <div class="cbs-legend" aria-hidden="true">
+              <span><i class="cbs-swatch" style="background: var(--cbs-series-1)"></i>Base de connaissances</span>
+              <span><i class="cbs-swatch" style="background: var(--cbs-series-2)"></i>IA + recherche web</span>
+            </div>
+            <div class="cbs-chart" id="cbs-per-day" role="img"
+                 aria-label="Colonnes empilées : questions par jour, base de connaissances et IA"></div>
+            <details class="cbs-table-view">
+              <summary>Voir les données</summary>
+              <table class="table table-sm mb-0">
+                <thead><tr><th>Jour</th><th class="text-end">Base</th><th class="text-end">IA + web</th><th class="text-end">Total</th></tr></thead>
+                <tbody>
+                  {% for d in stats.per_day|reverse %}
+                    <tr><td>{{ d.date|date('d/m/Y') }}</td><td class="text-end">{{ d.kb }}</td><td class="text-end">{{ d.web }}</td><td class="text-end">{{ d.kb + d.web }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </figure>
+      </div>
+
+      {# --- Taux de résolution par source ------------------------------- #}
+      <div class="col-12 col-xl-4">
+        <div class="card h-100 mb-0">
+          <div class="card-body">
+            <div class="cbs-title">Résolution selon l'origine</div>
+            <div class="cbs-subtitle">Part des réponses acceptées, parmi celles qui ont reçu un avis</div>
+            {% for row in [
+                {'name': 'Base de connaissances', 's': kb},
+                {'name': 'IA + recherche web', 's': web}
+            ] %}
+              <div class="cbs-meter-row">
+                <div class="cbs-meter-name">{{ row.name }}</div>
+                <div class="cbs-meter" role="img"
+                     aria-label="{{ row.name }} : {{ row.s.resolution_rate is null ? 'aucun avis' : (row.s.resolution_rate * 100)|round ~ ' % résolues' }}">
+                  <div class="cbs-meter-fill" style="width: {{ row.s.resolution_rate is null ? 0 : row.s.resolution_rate * 100 }}%"></div>
+                </div>
+                <div class="cbs-meter-value">{{ row.s.resolution_rate is null ? '–' : (row.s.resolution_rate * 100)|round ~ ' %' }}</div>
+                <div class="cbs-meter-detail">
+                  {{ row.s.questions }} questions · {{ row.s.accepted }} acceptées · {{ row.s.rejected }} refusées · {{ row.s.no_feedback }} sans avis
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {# --- Fiches les plus utiles ------------------------------------- #}
+      <div class="col-12 col-xl-6">
+        <figure class="card h-100 mb-0">
+          <div class="card-body">
+            <figcaption class="cbs-title">Fiches qui résolvent le plus de problèmes</figcaption>
+            <div class="cbs-subtitle">Réponses de la base acceptées par les utilisateurs sur la période</div>
+            {% if stats.top_qa is empty %}
+              <p class="text-muted mb-0">Aucune fiche acceptée sur la période.</p>
+            {% else %}
+              <div class="cbs-chart" id="cbs-top-qa" role="img" aria-label="Barres classées : fiches les plus acceptées"></div>
+              <details class="cbs-table-view">
+                <summary>Voir les données</summary>
+                <table class="table table-sm mb-0">
+                  <thead><tr><th>Fiche</th><th class="text-end">Acceptée</th><th class="text-end">Refusée</th></tr></thead>
+                  <tbody>
+                    {% for q in stats.top_qa %}
+                      <tr><td>#{{ q.qa_id }} {{ q.question }}</td><td class="text-end">{{ q.resolved }}</td><td class="text-end">{{ q.rejected }}</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </details>
+            {% endif %}
+          </div>
+        </figure>
+      </div>
+
+      {# --- Base de connaissances + relecture -------------------------- #}
+      <div class="col-12 col-md-6 col-xl-3">
+        <figure class="card h-100 mb-0">
+          <div class="card-body">
+            <figcaption class="cbs-title">Base de connaissances</figcaption>
+            <div class="cbs-subtitle">Fiches par origine · ajoutées sur la période</div>
+            <div class="cbs-chart" id="cbs-kb" role="img" aria-label="Barres classées : fiches par origine"></div>
+            <details class="cbs-table-view">
+              <summary>Voir les données</summary>
+              <table class="table table-sm mb-0">
+                <thead><tr><th>Origine</th><th class="text-end">Fiches</th><th class="text-end">Ajoutées</th></tr></thead>
+                <tbody>
+                  {% for k in stats.kb.by_source %}
+                    <tr><td class="js-kb-source" data-source="{{ k.source }}">{{ k.source }}</td><td class="text-end">{{ k.total }}</td><td class="text-end">{{ k.added }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </details>
+            <a class="small" href="{{ kb_url }}">Gérer la base →</a>
+          </div>
+        </figure>
+      </div>
+
+      <div class="col-12 col-md-6 col-xl-3">
+        <div class="card h-100 mb-0">
+          <div class="card-body">
+            <div class="cbs-title">Relecture technicien</div>
+            <div class="cbs-subtitle">Décisions sur la période</div>
+            <dl class="cbs-dl">
+              <dt>En attente</dt><dd><a href="{{ review_url }}">{{ stats.review.pending }}</a></dd>
+              <dt>Ajoutées à la base</dt><dd>{{ stats.review.approved }}</dd>
+              <dt>Traitées avec une question similaire</dt><dd>{{ stats.review.merged }}</dd>
+              <dt>Écartées</dt><dd>{{ stats.review.discarded }}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      {# --- Derniers refus ---------------------------------------------- #}
+      <div class="col-12">
+        <div class="card mb-0">
+          <div class="card-body">
+            <div class="cbs-title">Dernières réponses refusées</div>
+            <div class="cbs-subtitle">Questions sur lesquelles le chatbot a échoué : candidates pour une nouvelle fiche</div>
+            {% if stats.recent_rejected is empty %}
+              <p class="text-muted mb-0">Aucun refus sur la période.</p>
+            {% else %}
+              <table class="table table-sm mb-0">
+                <thead><tr><th>Date</th><th>Question</th><th>Ticket</th></tr></thead>
+                <tbody>
+                  {% for r in stats.recent_rejected %}
+                    <tr>
+                      <td class="text-nowrap">{{ r.created_at|date('d/m/Y H:i') }}</td>
+                      <td>{{ r.question }}</td>
+                      <td>{% if r.glpi_ticket_id %}<a href="{{ ticket_url }}{{ r.glpi_ticket_id }}">#{{ r.glpi_ticket_id }}</a>{% endif %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="cbs-tooltip" id="cbs-tooltip" role="status" hidden></div>
+</div>
+
+<style>
+  /* Rôles de couleur (palette validée : scripts/validate_palette.js du guide dataviz) */
+  .cbs-root {
+    --cbs-series-1: #257de0;  /* base de connaissances */
+    --cbs-series-2: #f47230;  /* IA + web */
+    --cbs-track: #cce3fd;     /* fond des jauges : même teinte, plus claire */
+    --cbs-ink: #191919;
+    --cbs-ink-2: #666666;
+    --cbs-grid: #e7e7e7;
+    --cbs-axis: #c2c2c2;
+  }
+  .cbs-root.cbs-dark {
+    --cbs-series-1: #338ced;
+    --cbs-series-2: #e76624;
+    --cbs-track: #0e3d7e;
+    --cbs-ink: #efefef;
+    --cbs-ink-2: #9c9c9c;
+    --cbs-grid: #303030;
+    --cbs-axis: #474747;
+  }
+  .cbs-root { max-width: 1400px; margin: 0 auto; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .cbs-kpis { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .cbs-tile { padding: .9rem 1rem; margin: 0; }
+  .cbs-hero { grid-column: span 2; }
+  @media (max-width: 575px) { .cbs-hero { grid-column: auto; } }
+  @media (min-width: 1280px) {
+    .cbs-kpis { grid-template-columns: minmax(220px, 1.6fr) repeat(5, minmax(0, 1fr)); }
+    .cbs-hero { grid-column: auto; }
+  }
+  .cbs-link { text-decoration: none; color: inherit; }
+  .cbs-link:hover { box-shadow: 0 0 0 1px var(--cbs-series-1); }
+  .cbs-label { font-size: .8rem; color: var(--cbs-ink-2); }
+  .cbs-value { font-size: 1.75rem; font-weight: 600; color: var(--cbs-ink); line-height: 1.2; margin: .15rem 0; }
+  .cbs-value-sm { font-size: 1.25rem; }
+  .cbs-hero-value { font-size: 3rem; font-weight: 600; color: var(--cbs-ink); line-height: 1.1; margin: .15rem 0; }
+  .cbs-unit { font-size: .75rem; font-weight: 400; color: var(--cbs-ink-2); }
+  .cbs-sub { font-size: .75rem; color: var(--cbs-ink-2); }
+  .cbs-title { font-weight: 600; color: var(--cbs-ink); }
+  .cbs-subtitle { font-size: .8rem; color: var(--cbs-ink-2); margin-bottom: .5rem; }
+  .cbs-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .8rem; color: var(--cbs-ink-2); margin-bottom: .25rem; }
+  .cbs-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .35rem; vertical-align: -1px; }
+  .cbs-chart { position: relative; width: 100%; }
+  .cbs-chart svg { display: block; width: 100%; overflow: visible; }
+  .cbs-chart text { font-size: 11px; fill: var(--cbs-ink-2); font-variant-numeric: tabular-nums; }
+  .cbs-chart .cbs-value-label { fill: var(--cbs-ink); font-weight: 600; }
+  .cbs-chart .cbs-row-label { fill: var(--cbs-ink); }
+  .cbs-hit { fill: transparent; cursor: default; outline: none; }
+  .cbs-hit:hover + .cbs-col, .cbs-hit:focus + .cbs-col { opacity: .8; }
+  .cbs-table-view { margin-top: .5rem; font-size: .8rem; }
+  .cbs-table-view summary { color: var(--cbs-ink-2); cursor: pointer; }
+  .cbs-table-view td, .cbs-table-view th { font-variant-numeric: tabular-nums; }
+  .cbs-meter-row { display: grid; grid-template-columns: 1fr auto; gap: .3rem .75rem; margin: .9rem 0; }
+  .cbs-meter-name { grid-column: 1; grid-row: 1; font-size: .85rem; color: var(--cbs-ink); }
+  .cbs-meter { grid-column: 1; grid-row: 2; align-self: center; height: 8px; border-radius: 4px; background: var(--cbs-track); overflow: hidden; }
+  .cbs-meter-value { grid-column: 2; grid-row: 1 / span 2; align-self: end; font-weight: 600; font-size: 1.1rem; color: var(--cbs-ink); min-width: 3.5rem; text-align: right; line-height: 1; }
+  .cbs-meter-detail { grid-column: 1 / -1; grid-row: 3; font-size: .75rem; color: var(--cbs-ink-2); }
+  .cbs-meter-fill { height: 100%; border-radius: 4px; background: var(--cbs-series-1); }
+  .cbs-dl { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: .5rem 0 0; font-size: .85rem; }
+  .cbs-dl dt { font-weight: 400; color: var(--cbs-ink-2); }
+  .cbs-dl dd { margin: 0; font-weight: 600; text-align: right; color: var(--cbs-ink); font-variant-numeric: tabular-nums; }
+  .cbs-tooltip { position: fixed; z-index: 2000; pointer-events: none; padding: .45rem .6rem; border-radius: 6px;
+                 font-size: .8rem; background: var(--tblr-bg-surface, #fff); color: var(--cbs-ink);
+                 box-shadow: 0 2px 10px rgba(0,0,0,.18); min-width: 140px; }
+  .cbs-tooltip .cbs-tt-title { color: var(--cbs-ink-2); margin-bottom: .2rem; }
+  .cbs-tooltip .cbs-tt-row { display: flex; align-items: center; gap: .4rem; }
+  .cbs-tooltip .cbs-tt-key { width: 12px; height: 2px; border-radius: 1px; }
+  .cbs-tooltip .cbs-tt-value { font-weight: 600; min-width: 1.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+
+<script>
+(function () {
+  const stats = {{ stats|json_encode|raw }};
+  const root = document.getElementById('cbs-root');
+  if (!stats || !root) return;
+
+  // Thème sombre de GLPI : variable CSS --is-dark sur <html>
+  const isDark = () => getComputedStyle(document.documentElement).getPropertyValue('--is-dark').trim() === 'true';
+  root.classList.toggle('cbs-dark', isDark());
+
+  const fmt = new Intl.NumberFormat('fr-FR');
+  const SVG = 'http://www.w3.org/2000/svg';
+  const KB_SOURCES = { manual: 'Saisies manuellement', 'web+llm': 'Réponses IA relues', ticket: 'Solutions de tickets', glpi: 'FAQ GLPI' };
+
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(SVG, tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v));
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, attrs) {
+    const t = el('text', Object.assign({ x, y }, attrs || {}), parent);
+    t.textContent = s;
+    return t;
+  }
+  function ms(v) {
+    if (v === null || v === undefined || v === '') return '–';
+    v = Number(v);
+    return v < 1000 ? fmt.format(Math.round(v)) + ' ms'
+                    : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: v < 10000 ? 1 : 0 }).format(v / 1000) + ' s';
+  }
+  document.querySelectorAll('.js-ms').forEach(s => { s.textContent = ms(s.dataset.ms); });
+  document.querySelectorAll('.js-kb-source').forEach(td => { td.textContent = KB_SOURCES[td.dataset.source] || td.dataset.source; });
+
+  // Barre à extrémité arrondie (4 px) côté donnée, carrée côté ligne de base
+  function columnPath(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h);
+    return `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`;
+  }
+  function barPath(x, y, w, h, r) {  // horizontale, arrondie à droite
+    r = Math.min(r, h / 2, w);
+    return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+  }
+  // Pas de graduation « rond » et entier (comptes de questions), 5 intervalles au plus
+  function niceScale(v) {
+    v = Math.max(1, v);
+    const pow = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const p of [pow / 10, pow, pow * 10]) {
+      for (const m of [1, 2, 2.5, 5]) {
+        const step = m * p;
+        if (step >= 1 && Number.isInteger(step) && Math.ceil(v / step) <= 5) {
+          return { step, max: step * Math.ceil(v / step) };
+        }
+      }
+    }
+    return { step: v, max: v };
+  }
+
+  // Infobulle : la valeur d'abord, le nom ensuite ; textContent uniquement
+  const tip = document.getElementById('cbs-tooltip');
+  function showTip(evt, title, rows) {
+    tip.replaceChildren();
+    const h = document.createElement('div');
+    h.className = 'cbs-tt-title';
+    h.textContent = title;
+    tip.appendChild(h);
+    rows.forEach(([color, value, name]) => {
+      const r = document.createElement('div');
+      r.className = 'cbs-tt-row';
+      const k = document.createElement('span');
+      k.className = 'cbs-tt-key';
+      k.style.background = color || 'transparent';
+      const v = document.createElement('span');
+      v.className = 'cbs-tt-value';
+      v.textContent = value;
+      const n = document.createElement('span');
+      n.textContent = name;
+      r.append(k, v, n);
+      tip.appendChild(r);
+    });
+    tip.hidden = false;
+    const box = evt.target.getBoundingClientRect();
+    const x = evt.clientX !== undefined && evt.type.startsWith('pointer') ? evt.clientX : box.left + box.width / 2;
+    const y = evt.clientY !== undefined && evt.type.startsWith('pointer') ? evt.clientY : box.top;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.min(window.innerWidth - tw - 8, Math.max(8, x + 12)) + 'px';
+    tip.style.top = Math.max(8, y - th - 12) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+
+  const css = name => getComputedStyle(root).getPropertyValue(name).trim();
+
+  // --- Questions par jour : colonnes empilées ---------------------------
+  function drawPerDay() {
+    const box = document.getElementById('cbs-per-day');
+    if (!box) return;
+    box.replaceChildren();
+    const data = stats.per_day;
+    const W = Math.max(280, box.clientWidth), H = 220;
+    const m = { top: 12, right: 8, bottom: 26, left: 32 };
+    const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const scale = niceScale(Math.max(...data.map(d => d.kb + d.web)));
+    const max = scale.max;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H }, box);
+    const yS = v => m.top + ph - (v / max) * ph;
+
+    // Grille et graduations : traits fins, pleins, discrets
+    for (let v = 0; v <= max; v += scale.step) {
+      const y = yS(v);
+      el('line', { x1: m.left, x2: W - m.right, y1: y, y2: y, stroke: v === 0 ? css('--cbs-axis') : css('--cbs-grid'), 'stroke-width': 1 }, svg);
+      txt(svg, m.left - 6, y + 4, fmt.format(v), { 'text-anchor': 'end' });
+    }
+
+    const band = pw / data.length;
+    const bw = Math.max(2, Math.min(24, band * 0.7));
+    const gap = 2;  // espace de la couleur du fond entre segments empilés
+    const labelEvery = Math.ceil(data.length / Math.max(2, Math.floor(pw / 70)));
+    const c1 = css('--cbs-series-1'), c2 = css('--cbs-series-2');
+
+    data.forEach((d, i) => {
+      const x = m.left + band * i + (band - bw) / 2;
+      const total = d.kb + d.web;
+      // Zone de survol = toute la colonne (plus grande que la marque)
+      const hit = el('rect', { x: m.left + band * i, y: m.top, width: band, height: ph, class: 'cbs-hit', tabindex: 0,
+                               'aria-label': `${d.date} : ${d.kb} base, ${d.web} IA` }, svg);
+      const g = el('g', { class: 'cbs-col' }, svg);
+      if (total > 0) {
+        const hKb = (d.kb / max) * ph, hWeb = (d.web / max) * ph;
+        const base = m.top + ph;
+        if (d.kb > 0) {
+          const top = d.web === 0;
+          el('path', { d: top ? columnPath(x, base - hKb, bw, hKb, 4) : `M${x},${base} V${base - hKb} H${x + bw} V${base} Z`, fill: c1 }, g);
+        }
+        if (d.web > 0) {
+          const y0 = base - hKb - (d.kb > 0 ? gap : 0);
+          const h = Math.max(1, hWeb - (d.kb > 0 ? gap : 0));
+          el('path', { d: columnPath(x, y0 - h, bw, h, 4), fill: c2 }, g);
+        }
+      }
+      if (i % labelEvery === 0 || i === data.length - 1) {
+        const [yy, mm, dd] = d.date.split('-');
+        if (i === data.length - 1 || data.length - 1 - i >= labelEvery / 2) {
+          txt(svg, m.left + band * i + band / 2, H - 8, `${dd}/${mm}`, { 'text-anchor': 'middle' });
+        }
+      }
+      const show = e => {
+        const [yy, mm, dd] = d.date.split('-');
+        showTip(e, `${dd}/${mm}/${yy}`, [
+          [c1, fmt.format(d.kb), 'base de connaissances'],
+          [c2, fmt.format(d.web), 'IA + recherche web'],
+          ['', fmt.format(total), 'au total'],
+        ]);
+      };
+      hit.addEventListener('pointermove', show);
+      hit.addEventListener('focus', show);
+      hit.addEventListener('pointerleave', hideTip);
+      hit.addEventListener('blur', hideTip);
+      svg.insertBefore(hit, g);  // le survol éclaircit la colonne (CSS « + »)
+    });
+  }
+
+  // --- Barres horizontales classées (une seule teinte) ------------------
+  function drawRanked(boxId, rows, opts) {
+    const box = document.getElementById(boxId);
+    if (!box || !rows.length) return;
+    box.replaceChildren();
+    const W = Math.max(240, box.clientWidth);
+    const rowH = opts.labelAbove ? 40 : 28, bh = 12;
+    const H = rows.length * rowH + 4;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H }, box);
+    const valueW = 44;
+    const labelW = opts.labelAbove ? 0 : Math.min(150, W * 0.4);
+    const pw = W - labelW - valueW - 8;
+    const max = Math.max(1, ...rows.map(r => r.value));
+    const color = css('--cbs-series-1');
+
+    rows.forEach((r, i) => {
+      const y0 = i * rowH + 2;
+      const barY = opts.labelAbove ? y0 + 20 : y0 + (rowH - bh) / 2;
+      let label = r.label;
+      const maxChars = opts.labelAbove ? Math.floor(W / 6.5) : Math.floor(labelW / 6.5);
+      if (label.length > maxChars) label = label.slice(0, maxChars - 1) + '…';
+      const lt = txt(svg, opts.labelAbove ? 0 : labelW - 8, opts.labelAbove ? y0 + 13 : barY + bh - 2, label,
+                     { 'text-anchor': opts.labelAbove ? 'start' : 'end', class: 'cbs-row-label' });
+      const titleEl = el('title', {}, lt);
+      titleEl.textContent = r.label;
+      const w = Math.max(r.value > 0 ? 3 : 0, (r.value / max) * pw);
+      const x0 = labelW;
+      if (w > 0) el('path', { d: barPath(x0, barY, w, bh, 4), fill: color }, svg);
+      txt(svg, x0 + w + 6, barY + bh - 2, fmt.format(r.value), { class: 'cbs-value-label' });
+      const hit = el('rect', { x: 0, y: y0, width: W, height: rowH, class: 'cbs-hit', tabindex: 0, 'aria-label': `${r.label} : ${r.value}` }, svg);
+      const show = e => showTip(e, r.label, r.tip);
+      hit.addEventListener('pointermove', show);
+      hit.addEventListener('focus', show);
+      hit.addEventListener('pointerleave', hideTip);
+      hit.addEventListener('blur', hideTip);
+    });
+  }
+
+  function drawAll() {
+    root.classList.toggle('cbs-dark', isDark());
+    const c1 = css('--cbs-series-1');
+    drawPerDay();
+    drawRanked('cbs-top-qa', stats.top_qa.map(q => ({
+      label: `#${q.qa_id} ${q.question}`, value: q.resolved,
+      tip: [[c1, fmt.format(q.resolved), 'fois acceptée'], ['', fmt.format(q.rejected), 'fois refusée']],
+    })), { labelAbove: true });
+    drawRanked('cbs-kb', stats.kb.by_source.map(k => ({
+      label: KB_SOURCES[k.source] || k.source, value: k.total,
+      tip: [[c1, fmt.format(k.total), 'fiches'], ['', '+' + fmt.format(k.added), 'sur la période']],
+    })), { labelAbove: true });
+  }
+
+  drawAll();
+  let resizeTimer;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawAll, 150); });
+})();
+</script>

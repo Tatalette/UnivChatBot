@@ -1,0 +1,30 @@
+[
+  {"question": "impossible de me connecter au vpn depuis chez moi", "expect": "kb:Mon VPN ne se connecte pas", "id": "vpn"},
+  {"question": "GlobalProtect n'arrive pas à se connecter", "expect": "kb:Mon VPN ne se connecte pas"},
+  {"question": "Je voudrais modifier le mot de passe de mon ENT", "expect": "kb:Comment changer mon mot de passe ENT ?"},
+  {"question": "comment changer le mdp de l'ENT ?", "expect": "kb:Comment changer mon mot de passe ENT ?"},
+  {"question": "l'imprimante de Desanti n'imprime plus rien", "expect": "kb:Imprimante du bâtiment Desanti ne fonctionne pas"},
+  {"question": "Je n'arrive pas à me connecter à eduroam sur Windows 11", "expect": "kb:Comment accéder au WiFi Eduroam ?"},
+  {"question": "comment se connecter au wifi de la fac", "expect": "kb:Comment accéder au WiFi Eduroam ?"},
+  {"question": "J'ai oublié mon mot de passe de l'université", "expect": "kb:Réinitialiser mon mot de passe universitaire"},
+  {"question": "mot de passe universitaire perdu, comment le réinitialiser ?", "expect": "kb:Réinitialiser mon mot de passe universitaire"},
+
+  {"question": "Le VPN est très lent quand je suis connecté", "expect": "web"},
+  {"question": "Ma boîte mail universitaire est pleine", "expect": "web"},
+  {"question": "Comment installer une imprimante sur mon Mac personnel ?", "expect": "web"},
+  {"question": "Teams ne se lance pas sur Ubuntu", "expect": "web", "id": "teams"},
+  {"question": "Outlook me redemande sans arrêt mon mot de passe", "expect": "web"},
+  {"question": "Mon ordinateur portable ne détecte plus aucun réseau wifi", "expect": "web"},
+  {"question": "Comment installer LibreOffice sur Mac ?", "expect": "web"},
+  {"question": "Écran bleu au démarrage de Windows 10", "expect": "web"},
+  {"question": "Je ne reçois plus mes mails sur mon iPhone", "expect": "web"},
+  {"question": "Le son ne fonctionne plus sur mon PC portable", "expect": "web"},
+  {"question": "Comment faire une capture d'écran sur Windows ?", "expect": "web"},
+  {"question": "Mon antivirus bloque l'installation d'un logiciel pour un TP", "expect": "web"},
+
+  {"question": "Bonjour", "expect": "chat"},
+  {"question": "merci beaucoup", "expect": "chat"},
+
+  {"question": "j'ai déjà réinstallé Teams, toujours rien", "expect": "web", "parent": "teams"},
+  {"question": "ça ne marche toujours pas", "expect": "web", "parent": "vpn"}
+]

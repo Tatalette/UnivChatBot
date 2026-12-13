@@ -70,6 +70,8 @@ class Conversation(Base):
     solved_by = Column(Integer)
     # Embedding de la question : doublons en relecture, fiche KB la plus proche
     question_embedding = Column(Vector(settings.embeddings_dim))
+    # Temps de réponse du chatbot (ms), pour le tableau de bord
+    response_ms = Column(Integer)
     created_at = Column(DateTime, server_default=func.now())
 
     @property

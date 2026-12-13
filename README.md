@@ -108,7 +108,10 @@ docker exec -u www-data glpi php bin/console glpi:plugin:activate chatbot
 - Techniciens (droit de modifier les tickets) :
   - *Assistance > Relecture chatbot* : valider / corriger / écarter les réponses,
     y compris les solutions saisies dans les tickets ouverts par le chatbot ;
-  - *Assistance > Base du chatbot* : rechercher, corriger, supprimer les fiches.
+  - *Assistance > Base du chatbot* : rechercher, corriger, supprimer les fiches,
+    importer la FAQ GLPI ;
+  - *Assistance > Statistiques chatbot* : tableau de bord (questions par jour,
+    taux de résolution, fiches les plus utiles, temps de réponse, derniers refus).
 
 ### 3. Activer l'API REST de GLPI
 
@@ -148,8 +151,19 @@ curl -s localhost:8000/health | jq      # tout doit être "ok" (ollama_models co
 ./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
 ```
 
-Qualité de la correspondance avec la KB (10 questions : reformulations et
-problèmes voisins, sur la base de démo) :
+Évaluation complète (25 questions : bonnes fiches, problèmes voisins qui
+doivent partir sur le web, politesses, suites de discussion ; temps de réponse
+et contrôles de sécurité des réponses de l'IA). Résultat dans
+[docs/evaluation.md](docs/evaluation.md), notation manuelle dans
+`docs/evaluation_notation.csv` :
+
+```bash
+docker compose run --rm -v ./scripts:/app/scripts -v ./docs:/app/docs chatbot python scripts/eval.py
+```
+
+Démonstration : [docs/demo.md](docs/demo.md), préparation avec `./scripts/demo_prepare.sh`.
+
+Qualité de la correspondance avec la KB seule (10 questions, plus rapide) :
 
 ```bash
 docker compose exec -T chatbot python - < scripts/eval_kb.py

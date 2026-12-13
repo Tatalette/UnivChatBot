@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 
-from chatbot.api import ask, health, kb_admin, reject, review, tickets, validate
+from chatbot.api import ask, health, kb_admin, reject, review, stats, tickets, validate
 from chatbot.api.security import WEAK_KEYS, require_api_key
 from chatbot.config import settings
 from chatbot.db.session import engine
@@ -30,6 +30,8 @@ MIGRATIONS = [
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS parent_id INTEGER "
     "REFERENCES conversation(id) ON DELETE SET NULL",
     "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS standalone_question TEXT",
+    "ALTER TABLE conversation ADD COLUMN IF NOT EXISTS response_ms INTEGER",
+    "CREATE INDEX IF NOT EXISTS conversation_created_idx ON conversation (created_at)",
     "CREATE INDEX IF NOT EXISTS conversation_ticket_idx ON conversation (glpi_ticket_id)",
     "CREATE INDEX IF NOT EXISTS conversation_review_idx ON conversation (review_status)",
 ]
@@ -110,4 +112,5 @@ app.include_router(validate.router, tags=["utilisateur"], dependencies=_protecte
 app.include_router(reject.router, tags=["utilisateur"], dependencies=_protected)
 app.include_router(review.router, tags=["technicien"], dependencies=_protected)
 app.include_router(kb_admin.router, tags=["technicien"], dependencies=_protected)
+app.include_router(stats.router, tags=["technicien"], dependencies=_protected)
 app.include_router(tickets.router, tags=["glpi"], dependencies=_protected)

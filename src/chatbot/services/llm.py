@@ -1,8 +1,12 @@
+import logging
 import re
 
 import httpx
 
 from chatbot.config import http_timeout, settings
+from chatbot.services import safety
+
+log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """Tu es TARS, l'assistant de support informatique de l'Université de Corse.
 Tu aides les étudiants et le personnel à résoudre leurs problèmes techniques
@@ -55,13 +59,23 @@ def _plain_text(text: str) -> str:
     step = re.compile(r"^(\s*\d{1,2})\s+(?=[A-ZÀ-Ý][a-zà-ÿ])", re.MULTILINE)
     if len(step.findall(text)) >= 2:
         text = step.sub(r"\1. ", text)
-    # Suite de discussion : le modèle continue parfois la liste précédente
-    # (« 6. », « 7. ») ; on renumérote à partir de 1.
-    numbered = re.compile(r"^(\s*)(\d{1,2})\.(?=\s)", re.MULTILINE)
-    found = numbered.findall(text)
-    if found and int(found[0][1]) > 1:
-        counter = iter(range(1, len(found) + 1))
-        text = numbered.sub(lambda m: f"{m.group(1)}{next(counter)}.", text)
+    return renumber(text.strip())
+
+
+def renumber(text: str) -> str:
+    """Étapes numérotées 1, 2, 3… : le modèle continue parfois la liste du tour
+    précédent (« 6. », « 7. »), et les garde-fous peuvent retirer une étape."""
+    numbered = re.compile(r"^(\s*)(\d{1,2})\.(?=\s)")
+    lines, n = [], 0
+    for line in text.split("\n"):
+        m = numbered.match(line)
+        if m:
+            n += 1
+            line = f"{m.group(1)}{n}." + line[m.end():]
+        elif line.strip() and not line.startswith((" ", "\t", "•")):
+            n = 0  # une ligne de texte termine la liste : la suivante repart à 1
+        lines.append(line)
+    text = "\n".join(lines)
     # Espaces de fin de ligne (retours à la ligne Markdown « 2 espaces »)
     text = re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
     return text.strip()
@@ -167,4 +181,7 @@ def generate(question: str, context: str, history: list[tuple[str, str]] | None 
         f"Question de l'utilisateur :\n{question}{retry}"
     )})
     content = _chat(messages, max_tokens=600, temperature=0.2)
-    return _plain_text(content)
+    answer, fixes = safety.apply(_plain_text(content))
+    if fixes:
+        log.warning("Garde-fous appliqués à la réponse : %s", " | ".join(fixes))
+    return renumber(answer)

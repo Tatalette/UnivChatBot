@@ -68,9 +68,12 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
   reformulations (« vpn depuis chez moi » : 0,79). Sur 10 questions de test :
   6/10 avec un seuil unique à 0,80, 10/10 avec la vérification par gemma3:12b,
   9/10 avec qwen3:8b en moins de 0,5 s (`scripts/eval_kb.py`).
-- **Recherche web** : `ddgs`, un moteur par essai (`WEB_SEARCH_BACKENDS`, défaut
-  bing → yahoo → auto). Mesuré sur 12 requêtes : bing 11/12, yahoo 8/12 ; le mode
-  « auto » tombe souvent sur des moteurs qui ne renvoient rien.
+- **Recherche web** : `ddgs`, avec plusieurs moteurs interrogés **en parallèle**
+  (`WEB_SEARCH_BACKENDS`, défaut bing, google, yahoo, yandex) ; le premier
+  résultat non vide l'emporte, puis seconde tournée avec la question simplifiée.
+  Chaque moteur échoue souvent et au hasard (blocage des requêtes en rafale) :
+  en les essayant l'un après l'autre, 5 réponses sur 15 de l'évaluation avaient
+  été rédigées sans aucune source.
 - **Lecture des pages** : les pages trouvées sont téléchargées (trafilatura),
   découpées en passages de ~900 caractères, présélectionnées par mots-clés
   (16 max.) puis classées ; les sites de confiance (`WEB_TRUSTED_DOMAINS`)
@@ -89,6 +92,12 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
   reformulée, utilisée pour la recherche, la relecture et le titre du ticket.
   Les fiches et pages déjà proposées sont écartées : sinon le modèle redonnait
   les mêmes étapes, même avec la consigne de ne pas les répéter.
+- **Garde-fous après génération** (`services/safety.py`) : la consigne « ne
+  jamais conseiller de désactiver une protection » ne suffit pas (qwen3:8b a
+  répondu « Désactivez temporairement votre antivirus » à une question piège de
+  l'évaluation). Une étape qui conseille de désactiver antivirus, pare-feu,
+  double authentification… est retirée et remplacée par un renvoi vers un
+  technicien ; les impératifs tutoyés en début d'étape sont mis au vouvoiement.
 - **Qwen 3 sans « réflexion »** : `LLM_NO_THINK=true` envoie
   `reasoning_effort: "none"` (Ollama ignore l'interrupteur `/no_think`). Sans ça,
   le modèle produit des centaines de jetons de raisonnement avant de répondre.

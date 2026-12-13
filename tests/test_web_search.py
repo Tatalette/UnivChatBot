@@ -2,22 +2,58 @@ from unittest.mock import patch
 
 from chatbot.services import web_search
 
+OK = [{"title": "T", "body": "B", "href": "https://ok.example"}]
 
-def test_search_retries_and_filters_relative_links():
-    good = [
-        {"title": "T", "body": "B", "href": "/go/v1/xyz"},
-        {"title": "T2", "body": "B2", "href": "https://ok.example"},
-    ]
-    with patch.object(web_search, "DDGS") as ddgs:
-        ddgs.return_value.text.side_effect = [Exception("No results found."), good]
+
+def _fake_ddgs(behaviour):
+    """behaviour(query, backend) -> liste ou exception."""
+    class Fake:
+        def text(self, q, region, max_results, backend):
+            r = behaviour(q, backend)
+            if isinstance(r, Exception):
+                raise r
+            return r
+    return Fake
+
+
+def test_first_engine_with_results_wins_and_relative_links_are_filtered():
+    def behaviour(q, backend):
+        if backend == "bing":
+            return Exception("No results found.")
+        if backend == "google":
+            return [{"title": "T", "body": "B", "href": "/go/v1/xyz"}] + OK
+        return []
+    with patch.object(web_search, "DDGS", _fake_ddgs(behaviour)), \
+         patch.object(web_search.settings, "web_search_backends", "bing,google,yahoo"):
         out = web_search.search("q", n=5)
     assert [r["url"] for r in out] == ["https://ok.example"]
-    assert ddgs.return_value.text.call_count == 2  # succès au 2e essai
+
+
+def test_all_engines_are_queried_in_parallel():
+    seen = []
+
+    def behaviour(q, backend):
+        seen.append((q, backend))
+        return []
+    with patch.object(web_search, "DDGS", _fake_ddgs(behaviour)), \
+         patch.object(web_search.settings, "web_search_backends", "bing, yahoo"):
+        assert web_search.search("Mon VPN ne marche pas", n=5) == []
+    # 1re tournée : question telle quelle ; 2e : version simplifiée
+    assert sorted(seen) == sorted([
+        ("Mon VPN ne marche pas", "bing"), ("Mon VPN ne marche pas", "yahoo"),
+        ("vpn ne marche pas", "bing"), ("vpn ne marche pas", "yahoo"),
+    ])
+
+
+def test_simplified_round_used_when_first_fails():
+    def behaviour(q, backend):
+        return OK if q == "vpn ne marche pas" else Exception("x")
+    with patch.object(web_search, "DDGS", _fake_ddgs(behaviour)):
+        assert len(web_search.search("Mon VPN ne marche pas", n=5)) == 1
 
 
 def test_search_gives_up_quietly():
-    with patch.object(web_search, "DDGS") as ddgs:
-        ddgs.return_value.text.side_effect = Exception("down")
+    with patch.object(web_search, "DDGS", _fake_ddgs(lambda q, b: Exception("down"))):
         assert web_search.search("q") == []
 
 
@@ -26,22 +62,3 @@ def test_simplify_keeps_meaning():
         "wifi eduroam ne marche pas téléphone"
     assert web_search.simplify("L'imprimante de l'accueil n'imprime plus <rien>") == \
         "imprimante accueil n imprime plus rien"
-
-
-def test_retries_use_simplified_query():
-    with patch.object(web_search, "DDGS") as ddgs:
-        ddgs.return_value.text.side_effect = [Exception("x"), [], [
-            {"title": "T", "body": "B", "href": "https://ok"}]]
-        out = web_search.search("Mon VPN ne marche pas", n=5)
-    queries = [c.args[0] for c in ddgs.return_value.text.call_args_list]
-    assert queries == ["Mon VPN ne marche pas", "vpn ne marche pas", "vpn ne marche pas"]
-    assert len(out) == 1
-
-
-def test_each_attempt_uses_next_backend():
-    with patch.object(web_search.settings, "web_search_backends", "bing, yahoo"), \
-         patch.object(web_search, "DDGS") as ddgs:
-        ddgs.return_value.text.side_effect = Exception("x")
-        web_search.search("q", n=5)
-    backends = [c.kwargs["backend"] for c in ddgs.return_value.text.call_args_list]
-    assert backends == ["bing", "yahoo", "bing"]

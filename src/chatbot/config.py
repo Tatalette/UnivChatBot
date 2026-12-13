@@ -46,10 +46,10 @@ class Settings(BaseSettings):
     review_kb_threshold: float = 0.70
     kb_top_k: int = 5
     web_top_n: int = 5
-    # Moteurs ddgs essayés à tour de rôle (un par essai). Mesuré sur 12 requêtes :
-    # bing 11/12 (4 s), yahoo 8/12 (2 s) ; « auto » tombe souvent sur des
-    # moteurs qui ne renvoient rien (duckduckgo, mojeek, startpage).
-    web_search_backends: str = "bing,yahoo,auto"
+    # Moteurs ddgs interrogés en parallèle (le premier qui répond l'emporte).
+    # duckduckgo, brave, mojeek, startpage ne renvoient presque jamais rien.
+    web_search_backends: str = "bing,google,yahoo,yandex"
+    web_search_timeout: float = 12.0
     rerank_top_k: int = 4  # nb de passages web donnés au LLM
     # Lecture des pages web (sinon : extraits du moteur seulement)
     web_fetch_pages: bool = True

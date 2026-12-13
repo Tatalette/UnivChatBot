@@ -38,7 +38,7 @@ def test_no_think_switch_off_by_default():
 
 def test_plain_text_normalizes_numbering_and_code():
     out = llm._plain_text("1 Lancez `teams --trace` dans un terminal.  \n2. Redémarrez\n10 Fin")
-    assert out == "1. Lancez teams --trace dans un terminal.\n2. Redémarrez\n10. Fin"
+    assert out == "1. Lancez teams --trace dans un terminal.\n2. Redémarrez\n3. Fin"
     # Une ligne qui commence par une valeur n'est pas une étape
     assert llm._plain_text("5 GHz est plus rapide") == "5 GHz est plus rapide"
 
@@ -62,3 +62,8 @@ def test_generate_sends_history_as_turns():
 def test_plain_text_renumbers_continued_list():
     assert llm._plain_text("6. Vérifiez le pare-feu\n7. Contactez un technicien") == \
         "1. Vérifiez le pare-feu\n2. Contactez un technicien"
+
+
+def test_renumber_keeps_separate_lists_apart():
+    text = "Sur Windows :\n1. Ouvrez\n3. Fermez\nSur Mac :\n1. Ouvrez\n  • détail\n2. Fermez"
+    assert llm.renumber(text) == "Sur Windows :\n1. Ouvrez\n2. Fermez\nSur Mac :\n1. Ouvrez\n  • détail\n2. Fermez"
