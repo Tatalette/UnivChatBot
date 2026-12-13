@@ -36,3 +36,12 @@ def test_retries_use_simplified_query():
     queries = [c.args[0] for c in ddgs.return_value.text.call_args_list]
     assert queries == ["Mon VPN ne marche pas", "vpn ne marche pas", "vpn ne marche pas"]
     assert len(out) == 1
+
+
+def test_each_attempt_uses_next_backend():
+    with patch.object(web_search.settings, "web_search_backends", "bing, yahoo"), \
+         patch.object(web_search, "DDGS") as ddgs:
+        ddgs.return_value.text.side_effect = Exception("x")
+        web_search.search("q", n=5)
+    backends = [c.kwargs["backend"] for c in ddgs.return_value.text.call_args_list]
+    assert backends == ["bing", "yahoo", "bing"]

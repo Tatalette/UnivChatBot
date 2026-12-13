@@ -7,8 +7,8 @@ from chatbot.config import settings
 
 log = logging.getLogger(__name__)
 
-# ddgs choisit un moteur au hasard à chaque appel : un échec ponctuel est
-# fréquent, et les phrases longues en langage parlé échouent plus souvent.
+# Les moteurs échouent ponctuellement, et les phrases longues en langage parlé
+# échouent plus souvent. Chaque essai change de moteur (web_search_backends) ;
 # 1er essai : question telle quelle ; suivants : version simplifiée.
 ATTEMPTS = 3
 
@@ -52,14 +52,19 @@ def search(query: str, n: int | None = None) -> list[dict]:
     pas d'accès Internet), on renvoie une liste vide."""
     n = n or settings.web_top_n
     simple = simplify(query)
+    backends = settings.web_search_backend_list
     for attempt in range(1, ATTEMPTS + 1):
         q = query if attempt == 1 else simple
+        backend = backends[(attempt - 1) % len(backends)]
         try:
-            results = _clean(DDGS().text(q, region="fr-fr", max_results=n) or [])
+            results = _clean(
+                DDGS().text(q, region="fr-fr", max_results=n, backend=backend) or []
+            )
         except Exception as e:
-            log.warning("Recherche web (essai %d/%d) : %s", attempt, ATTEMPTS, e)
+            log.warning("Recherche web (essai %d/%d, %s) : %s", attempt, ATTEMPTS, backend, e)
             continue
         if results:
             return results
-        log.warning("Recherche web (essai %d/%d) : aucun résultat exploitable", attempt, ATTEMPTS)
+        log.warning("Recherche web (essai %d/%d, %s) : aucun résultat exploitable",
+                    attempt, ATTEMPTS, backend)
     return []

@@ -3,11 +3,10 @@
 ```
 Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► PostgreSQL + pgvector
    (session GLPI,     │   ajax/*.php          │              (KB + conversations)
-    jeton CSRF)       │                       ├──► IA université (VPN) :
-                      │                       │      embeddings  bge-multilingual-gemma2
-                      │                       │      reranker    bge-reranker-v2-gemma
-                      │                       │      LLM         gemma3-4b-it
-                      │                       ├──► Recherche web (ddgs)
+    jeton CSRF)       │                       ├──► Ollama (local, branche LLMLocal) :
+                      │                       │      LLM         qwen3:8b
+                      │                       │      embeddings  bge-m3-cpu (aussi pour le classement)
+                      │                       ├──► Recherche web (ddgs) + lecture des pages
                       ◄── API REST GLPI ◄─────┘    (création des tickets)
 ```
 
@@ -61,9 +60,20 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
 - **Vérification de la KB par le LLM** : la similarité seule confond des problèmes
   voisins (« VPN lent » ≈ « VPN ne se connecte pas » : 0,81) et rate des
   reformulations (« vpn depuis chez moi » : 0,79). Sur 10 questions de test :
-  6/10 avec un seuil unique à 0,80, 10/10 avec la vérification (+1 à 3 s).
+  6/10 avec un seuil unique à 0,80, 10/10 avec la vérification par gemma3:12b,
+  9/10 avec qwen3:8b en moins de 0,5 s (`scripts/eval_kb.py`).
+- **Recherche web** : `ddgs`, un moteur par essai (`WEB_SEARCH_BACKENDS`, défaut
+  bing → yahoo → auto). Mesuré sur 12 requêtes : bing 11/12, yahoo 8/12 ; le mode
+  « auto » tombe souvent sur des moteurs qui ne renvoient rien.
+- **Lecture des pages** : les pages trouvées sont téléchargées (trafilatura),
+  découpées en passages de ~900 caractères, présélectionnées par mots-clés
+  (16 max.) puis classées ; les sites de confiance (`WEB_TRUSTED_DOMAINS`)
+  reçoivent un bonus, les réseaux sociaux sont ignorés.
 - **Reranking** : par serveur dédié si `RERANK_URL` est défini, sinon par similarité
-  cosinus des embeddings (question vs extraits web).
+  cosinus des embeddings (question vs passages).
+- **Qwen 3 sans « réflexion »** : `LLM_NO_THINK=true` envoie
+  `reasoning_effort: "none"` (Ollama ignore l'interrupteur `/no_think`). Sans ça,
+  le modèle produit des centaines de jetons de raisonnement avant de répondre.
 - **Tables créées au démarrage** de l'API (`Base.metadata.create_all`), puis
   migrations idempotentes (`ALTER TABLE … ADD COLUMN IF NOT EXISTS`, `main.py`).
 - **Le chatbot apprend des techniciens** : la solution d'un ticket ouvert par
@@ -76,7 +86,7 @@ Navigateur ──► GLPI 10 (plugin chatbot) ──► API FastAPI ──► Po
 - **Tolérance aux pannes** : si les embeddings ou le reranker sont indisponibles,
   le pipeline continue (sans KB / dans l'ordre du moteur de recherche). Seule
   l'absence du LLM renvoie une erreur 503. Connexions limitées à 5 s ;
-  LLM 200 s max (12B partiellement sur CPU), sous le Timeout Apache de 300 s.
+  LLM 200 s max (modèle local partiellement sur CPU), sous le Timeout Apache de 300 s.
 - **Sécurité** : l'id utilisateur vient toujours de la session GLPI côté PHP ;
   l'API vérifie que la conversation appartient à l'utilisateur. Les pages de
   relecture et `ajax/review.php` exigent le droit de modifier les tickets

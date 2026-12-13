@@ -77,11 +77,20 @@ services:
     command:
       - |
         until ollama list >/dev/null 2>&1; do sleep 1; done
+        present() { ollama list | awk 'NR>1 {print $$1}' | grep -qx -e "$$1" -e "$$1:latest"; }
         for m in "$$LLM_MODEL" "$$EMBEDDINGS_MODEL"; do
-          if ollama list | awk 'NR>1 {print $$1}' | grep -qx -e "$$m" -e "$$m:latest"; then
-            echo "$$m déjà présent"
+          # « xxx-cpu » : variante de xxx forcée sur le processeur (num_gpu 0),
+          # pour laisser toute la carte graphique au LLM sans déchargements.
+          base="$${m%-cpu}"
+          if present "$$base"; then
+            echo "$$base déjà présent"
           else
-            echo "Téléchargement de $$m..." && ollama pull "$$m" || exit 1
+            echo "Téléchargement de $$base..." && ollama pull "$$base" || exit 1
+          fi
+          if [ "$$base" != "$$m" ] && ! present "$$m"; then
+            echo "Création de $$m (processeur uniquement)..."
+            printf 'FROM %s\nPARAMETER num_gpu 0\n' "$$base" > /tmp/Modelfile
+            ollama create "$$m" -f /tmp/Modelfile || exit 1
           fi
         done
     depends_on: [ollama]

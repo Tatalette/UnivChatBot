@@ -1,4 +1,5 @@
 import logging
+import time
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 from chatbot.config import settings
 from chatbot.models.db import Conversation, Qa
 from chatbot.models.schemas import AskOut
-from chatbot.services import embeddings, kb, llm, reranker, web_search
+from chatbot.services import embeddings, kb, llm, web_pages, web_search
 
 log = logging.getLogger(__name__)
 
@@ -47,26 +48,33 @@ def _match_kb(question: str, candidates: list) -> "Qa | None":
 
 
 def _build_context(question: str) -> tuple[str, list[str]]:
-    """Recherche web + rerank. Retourne (contexte pour le LLM, URLs utilisées)."""
+    """Recherche web, lecture des pages, sélection des meilleurs passages.
+    Retourne (contexte pour le LLM, URLs utilisées)."""
+    t0 = time.perf_counter()
     results = web_search.search(question, n=settings.web_top_n)
+    t1 = time.perf_counter()
     if not results:
         return "(aucun résultat web trouvé)", []
 
-    docs = [f"{r['title']}\n{r['snippet']}" for r in results]
-    try:
-        ranked = reranker.rerank(question, docs, top_k=settings.rerank_top_k)
-        order = [i for i, _ in ranked if 0 <= i < len(docs)]
-    except Exception as e:
-        log.warning("Reranker indisponible (%s), ordre du moteur conservé", e)
-        order = []
-    if not order:
-        order = list(range(min(settings.rerank_top_k, len(docs))))
-
-    context = "\n\n---\n\n".join(
-        f"[{n}] {docs[i]}\nSource : {results[i]['url']}"
-        for n, i in enumerate(order, 1)
+    collected = web_pages.collect_passages(results)
+    t2 = time.perf_counter()
+    passages = web_pages.best_passages(question, collected, settings.rerank_top_k)
+    log.info(
+        "Web : recherche %.1fs, lecture %d pages %.1fs, classement %d passages %.1fs",
+        t1 - t0, len(results), t2 - t1, len(collected), time.perf_counter() - t2,
     )
-    urls = [results[i]["url"] for i in order if results[i]["url"]]
+    if not passages:
+        return "(aucun résultat web exploitable)", []
+
+    # Numérotation par page (plusieurs passages d'une même page = même [n])
+    urls: list[str] = []
+    for p in passages:
+        if p.url not in urls:
+            urls.append(p.url)
+    context = "\n\n---\n\n".join(
+        f"[{urls.index(p.url) + 1}] {p.title}\n{p.text}\nSource : {p.url}"
+        for p in passages
+    )
     return context, urls
 
 
@@ -74,8 +82,13 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
     question = question.strip()
 
     # 1. Base de connaissances (réponses validées par un technicien)
+    t0 = time.perf_counter()
     candidates, qvec = _search_kb(db, question)
     top_qa = _match_kb(question, candidates)
+    log.info(
+        "KB : %.1fs (meilleur score %s)", time.perf_counter() - t0,
+        f"{candidates[0][1]:.2f}" if candidates else "-",
+    )
     if top_qa is not None:
         conv = Conversation(
             glpi_user_id=glpi_user_id,
@@ -100,6 +113,7 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
     context, urls = _build_context(question)
 
     # 3. Génération par le LLM
+    t0 = time.perf_counter()
     try:
         answer = llm.generate(question, context)
     except Exception as e:
@@ -107,6 +121,7 @@ def ask(db: Session, question: str, glpi_user_id: int) -> AskOut:
         raise HTTPException(
             503, "Le service d'IA est momentanément indisponible. Réessayez plus tard."
         )
+    log.info("LLM : %.1fs, %d caractères de contexte", time.perf_counter() - t0, len(context))
 
     # 4. Persistance : l'utilisateur va valider ou refuser cette proposition
     conv = Conversation(

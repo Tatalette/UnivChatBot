@@ -25,6 +25,7 @@ def test_ask_falls_back_to_web_and_llm(db):
     web = [{"title": "T", "snippet": "S", "url": "http://x"}]
     with patch("chatbot.services.embeddings.embed", side_effect=RuntimeError("embed down")), \
          patch("chatbot.services.web_search.search", return_value=web), \
+         patch("chatbot.services.web_pages._fetch_text", return_value=""), \
          patch("chatbot.services.reranker.rerank", side_effect=RuntimeError("down")), \
          patch("chatbot.services.llm.generate", return_value="Réponse IA"):
         out = pipeline.ask(db, "Nouvelle question", glpi_user_id=1)

@@ -6,7 +6,7 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
 1. La question est d'abord cherchée dans la **base de connaissances** du chatbot
    (réponses validées par un technicien).
 2. Sinon, le chatbot **cherche sur Internet**, classe les résultats et fait rédiger
-   une réponse par un **LLM local** (**gemma3:12b** servi par Ollama).
+   une réponse par un **LLM local** (**qwen3:8b** servi par Ollama).
 3. L'utilisateur **valide ou refuse** chaque réponse :
    - refus → un **ticket GLPI** est ouvert à son nom, un technicien s'en occupe ;
    - une **nouvelle** réponse (web + LLM), acceptée ou refusée, part en
@@ -31,16 +31,20 @@ Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](d
 
 | Rôle        | Modèle Ollama  | Taille | Remarque                                   |
 |-------------|----------------|--------|--------------------------------------------|
-| LLM         | `gemma3:12b`   | 8,1 Go | `gemma3:4b` (3,3 Go) bien plus rapide      |
-| Embeddings  | `bge-m3`       | 1,2 Go | multilingue, 1024 dimensions               |
+| LLM         | `qwen3:8b`     | 5,2 Go | mode « réflexion » désactivé (plus rapide) |
+| Embeddings  | `bge-m3-cpu`   | 1,2 Go | bge-m3 (multilingue, 1024 dim.) forcé sur CPU |
 | Reranking   | –              | –      | similarité d'embeddings (pas de reranker Ollama) |
 
 Les modèles sont téléchargés automatiquement au premier `docker compose up`
 (service `ollama-init`, suivre avec `docker compose logs -f ollama-init`).
+Un nom terminé par `-cpu` désigne une variante créée localement, forcée sur le
+processeur (`num_gpu 0`) : avec 6 Go de VRAM, le LLM et bge-m3 ne tiennent pas
+ensemble sur le GPU, et Ollama déchargeait l'un pour charger l'autre à chaque
+question (8 à 10 s perdues). Sur CPU, bge-m3 encode une question en 0,03 s.
 
 ### GPU NVIDIA
 
-Sans GPU, gemma3:12b tourne sur CPU (lent : plusieurs minutes par réponse).
+Sans GPU, le LLM tourne sur CPU (lent : une à plusieurs minutes par réponse).
 Pour donner le GPU à Ollama (exemple Arch Linux) :
 
 ```bash
@@ -50,8 +54,14 @@ sudo systemctl restart docker
 ```
 
 puis décommenter `COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml` dans `.env`
-et relancer `docker compose up -d`. Avec 6 Go de VRAM, gemma3:12b est réparti
-entre GPU et CPU ; `gemma3:4b` tient entièrement en VRAM.
+et relancer `docker compose up -d`. Avec 6 Go de VRAM, qwen3:8b tient presque
+entièrement sur le GPU. `gemma3:12b` (8,1 Go) a été essayé : réparti à moitié
+sur le CPU, il saturait un portable de 16 Go de RAM (réponses de 1 à 3 min).
+
+Temps mesurés (RTX 4050 6 Go, 16 Go de RAM) pour une question qui part sur le
+web : 22 à 29 s au total, dont recherche 5 s, lecture des pages 1 à 4 s,
+classement des passages 6 s, LLM 10 à 13 s. Une réponse de la KB : moins de 1 s.
+Le détail apparaît dans `docker compose logs chatbot` (lignes `KB :`, `Web :`, `LLM :`).
 
 ### Changer de modèle d'embeddings
 
@@ -121,6 +131,16 @@ docker compose exec -T chatbot python - < scripts/seed_kb.py
 curl -s localhost:8000/health | jq      # tout doit être "ok" (ollama_models compris)
 ./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
 ```
+
+Qualité de la correspondance avec la KB (10 questions : reformulations et
+problèmes voisins, sur la base de démo) :
+
+```bash
+docker compose exec -T chatbot python - < scripts/eval_kb.py
+```
+
+Résultat avec qwen3:8b comme juge : 9/10, moins de 0,5 s par question (seule
+« wifi de la fac » n'est pas rapprochée de la fiche Eduroam).
 
 ## Tests
 
