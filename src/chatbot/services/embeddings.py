@@ -3,18 +3,24 @@ import httpx
 from chatbot.config import http_timeout, settings
 
 
-def embed(text: str) -> list[float]:
-    payload = {"model": settings.embeddings_model, "input": text}
+def embed_many(texts: list[str]) -> list[list[float]]:
+    """Embeddings d'une liste de textes en un seul appel (API compatible
+    OpenAI : Ollama, vLLM, TEI…)."""
+    payload = {"model": settings.embeddings_model, "input": texts}
     with httpx.Client(timeout=http_timeout()) as client:
         r = client.post(settings.embeddings_url, json=payload)
         r.raise_for_status()
-        data = r.json()
+        data = r.json()["data"]
 
-    emb = data["data"][0]["embedding"]
-    if len(emb) != settings.embeddings_dim:
-        raise ValueError(
-            f"Dimension embedding inattendue : {len(emb)} "
-            f"(attendu {settings.embeddings_dim}). "
-            f"Ajuste EMBEDDINGS_DIM et le vector(N) dans 001_init.sql."
-        )
-    return emb
+    vectors = [d["embedding"] for d in sorted(data, key=lambda d: d.get("index", 0))]
+    for v in vectors:
+        if len(v) != settings.embeddings_dim:
+            raise ValueError(
+                f"Dimension embedding inattendue : {len(v)} "
+                f"(attendu {settings.embeddings_dim}). Ajuste EMBEDDINGS_DIM dans .env."
+            )
+    return vectors
+
+
+def embed(text: str) -> list[float]:
+    return embed_many([text])[0]

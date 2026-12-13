@@ -1,6 +1,9 @@
+import math
+
 import httpx
 
 from chatbot.config import http_timeout, settings
+from chatbot.services.embeddings import embed_many
 
 
 def _parse(data) -> list[tuple[int, float]]:
@@ -31,18 +34,40 @@ def _parse(data) -> list[tuple[int, float]]:
     return scored
 
 
-def rerank(
-    question: str, candidates: list[str], top_k: int | None = None
-) -> list[tuple[int, float]]:
-    """Retourne [(index_candidat, score), ...] triés par score décroissant."""
-    if not candidates:
-        return []
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
 
+
+def _rerank_with_embeddings(question: str, candidates: list[str]) -> list[tuple[int, float]]:
+    """Sans serveur de rerank (ex. Ollama) : similarité cosinus entre la
+    question et chaque candidat, calculée avec le modèle d'embeddings."""
+    qvec, *cvecs = embed_many([question, *candidates])
+    return [(i, _cosine(qvec, v)) for i, v in enumerate(cvecs)]
+
+
+def _rerank_with_server(question: str, candidates: list[str]) -> list[tuple[int, float]]:
     pairs = [[question, c] for c in candidates]
     with httpx.Client(timeout=http_timeout()) as client:
         r = client.post(settings.rerank_url, json={"pairs": pairs})
         r.raise_for_status()
-        scored = _parse(r.json())
+        return _parse(r.json())
+
+
+def rerank(
+    question: str, candidates: list[str], top_k: int | None = None
+) -> list[tuple[int, float]]:
+    """Retourne [(index_candidat, score), ...] triés par score décroissant.
+    Utilise le serveur de rerank si RERANK_URL est défini, sinon les embeddings."""
+    if not candidates:
+        return []
+
+    if settings.rerank_url:
+        scored = _rerank_with_server(question, candidates)
+    else:
+        scored = _rerank_with_embeddings(question, candidates)
 
     scored.sort(key=lambda x: x[1], reverse=True)
     if top_k:

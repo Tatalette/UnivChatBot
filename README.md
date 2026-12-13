@@ -12,39 +12,84 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
    - une **nouvelle** réponse (web + LLM), acceptée ou refusée, part en
      **relecture technicien** : elle n'entre dans la base de connaissances que si
      un technicien la valide (éventuellement après correction).
+4. Quand un technicien **résout un ticket** ouvert par le chatbot, sa solution
+   part aussi en relecture : le chatbot **apprend des techniciens**.
+5. La discussion peut continuer (« ça ne marche toujours pas ») : le chatbot
+   tient compte des échanges précédents et ne repropose pas ce qui a échoué ;
+   un ticket ouvert en cours de discussion contient tout l'historique.
 
-Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md)
+Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md) · Sécurité : [docs/securite.md](docs/securite.md)
+
+> **Branche `main`** : l'IA est servie par les serveurs de l'université (VPN requis).
+> La branche `LLMLocal` fait tourner toute l'IA en local avec Ollama, sans VPN.
 
 ## Prérequis
 
 - Docker + Docker Compose
 - **VPN de l'Université de Corse connecté** (les modèles d'IA ne répondent pas sans) :
   ```bash
-  sudo -E gpclient connect vpn.univ-corse.fr
+  ./scripts/vpn-connect.sh
   ```
+
+### Modèles utilisés (serveurs de l'université)
+
+| Rôle        | Modèle                          | Remarque                          |
+|-------------|---------------------------------|-----------------------------------|
+| LLM         | `google/gemma3-4b-it`           | API compatible OpenAI             |
+| Embeddings  | `BAAI/bge-multilingual-gemma2`  | 3584 dimensions                   |
+| Reranking   | `BAAI/bge-reranker-v2-gemma`    | classe les passages des pages web |
+
+Les adresses sont dans `.env.example`. Le conteneur `chatbot` joint ces serveurs
+par la route de la machine hôte : rien à configurer dans Docker, il suffit que
+le VPN soit connecté. `curl -s localhost:8000/health` affiche
+`timeout (VPN connecté ?)` sinon.
+
+### Changer de modèle d'embeddings
+
+La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM`). L'API adapte
+la table au démarrage si la base de connaissances est vide ; sinon elle refuse
+de démarrer (les vecteurs existants seraient incompatibles).
 
 ## Installation
 
 ```bash
 cp .env.example .env
+# Dans .env, remplacer les « changeme » AVANT le premier démarrage :
+#   CHATBOT_API_KEY  (python -c "import secrets; print(secrets.token_urlsafe(32))")
+#   POSTGRES_PASSWORD, GLPI_DB_PASSWORD, GLPI_DB_ROOT_PASSWORD
 docker compose up -d --build
 ```
+
+L'API refuse de démarrer sans `CHATBOT_API_KEY` (16 caractères minimum) :
+c'est la clé que le plugin GLPI envoie à chaque appel. Voir [docs/securite.md](docs/securite.md).
 
 ### 1. Installer GLPI (première fois)
 
 Ouvrir http://localhost:8080 et suivre l'assistant :
-serveur SQL `glpi-db`, utilisateur `glpi`, mot de passe `glpipass`, base `glpidb`.
+serveur SQL `glpi-db`, utilisateur `glpi`, mot de passe = `GLPI_DB_PASSWORD`, base `glpidb`.
 Comptes par défaut : `glpi/glpi` (super-admin), `tech/tech`, `normal/normal`, `post-only/post-only`.
 
 > GLPI est figé en **10.0.28** dans `docker-compose.yml` : le plugin cible GLPI 10.0.
 
 ### 2. Activer le plugin
 
-*Configuration > Plugins* → « Chatbot IA » → **Installer** puis **Activer**.
+*Configuration > Plugins* → « Chatbot IA » → **Installer** puis **Activer**
+(ou en console :)
+
+```bash
+docker exec -u www-data glpi php bin/console glpi:plugin:install chatbot --username=glpi
+docker exec -u www-data glpi php bin/console glpi:plugin:activate chatbot
+```
 
 - Utilisateurs (interface simplifiée) : menu **Chatbot IA**
 - Interface standard : *Assistance > Chatbot IA*
-- Techniciens : *Assistance > Relecture chatbot*
+- Techniciens (droit de modifier les tickets) :
+  - *Assistance > Relecture chatbot* : valider / corriger / écarter les réponses,
+    y compris les solutions saisies dans les tickets ouverts par le chatbot ;
+  - *Assistance > Base du chatbot* : rechercher, corriger, supprimer les fiches,
+    importer la FAQ GLPI ;
+  - *Assistance > Statistiques chatbot* : tableau de bord (questions par jour,
+    taux de résolution, fiches les plus utiles, temps de réponse, derniers refus).
 
 ### 3. Activer l'API REST de GLPI
 
@@ -70,12 +115,41 @@ docker compose exec -T chatbot python - < scripts/seed_kb.py
 > Les Q/R de `seed_kb.py` sont des **exemples de démonstration** : à remplacer par
 > de vraies procédures de l'université.
 
+Pour reprendre la **base de connaissances de GLPI** : page *Assistance > Base du
+chatbot*, bouton **Importer la FAQ GLPI**. Chaque article publié dans la FAQ
+devient une fiche (les articles hors FAQ, souvent internes aux techniciens, sont
+ignorés). Relancer l'import reporte les modifications et suppressions faites
+dans GLPI ; une fiche corrigée dans le chatbot est conservée tant que l'article
+GLPI ne change pas.
+
 ## Vérifications
 
 ```bash
-curl -s localhost:8000/health | jq      # tout doit être "ok"
+curl -s localhost:8000/health | jq      # tout doit être "ok" (sinon : VPN connecté ?)
 ./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
 ```
+
+Évaluation complète (25 questions : bonnes fiches, problèmes voisins qui
+doivent partir sur le web, politesses, suites de discussion ; temps de réponse
+et contrôles de sécurité des réponses de l'IA). Résultat dans
+[docs/evaluation.md](docs/evaluation.md), notation manuelle dans
+`docs/evaluation_notation.csv` :
+
+```bash
+docker compose run --rm -v ./scripts:/app/scripts -v ./docs:/app/docs chatbot python scripts/eval.py
+```
+
+Démonstration : [docs/demo.md](docs/demo.md), préparation avec `./scripts/demo_prepare.sh`.
+
+Qualité de la correspondance avec la KB seule (10 questions, plus rapide) :
+
+```bash
+docker compose exec -T chatbot python - < scripts/eval_kb.py
+```
+
+Les seuils `SIMILARITY_THRESHOLD` / `KB_CANDIDATE_THRESHOLD` ont été réglés
+avec bge-m3 (branche LLMLocal : 9/10 avec qwen3:8b comme juge) : relancer ce
+script après un changement de modèle d'embeddings et les ajuster si besoin.
 
 ## Tests
 

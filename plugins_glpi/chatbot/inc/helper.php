@@ -18,7 +18,7 @@ function chatbot_input(array $source, string $key): string
  * Appel HTTP vers le service chatbot FastAPI.
  * Retourne le JSON décodé ou ['_error' => '...'] en cas de problème.
  */
-function chatbot_api_call(string $path, ?array $payload = null, string $method = 'POST'): array
+function chatbot_api_call(string $path, ?array $payload = null, string $method = 'POST', int $timeout = 280): array
 {
     $config = require __DIR__ . '/config.php';
     $url = rtrim($config['api_url'], '/') . $path;
@@ -26,12 +26,15 @@ function chatbot_api_call(string $path, ?array $payload = null, string $method =
     $ch = curl_init($url);
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 150,  // > pire cas API : 2x15 s (embeddings, rerank) + 90 s (LLM)
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        // 280 s par défaut : > pire cas API (2x30 s embeddings + 200 s LLM),
+        // < Timeout Apache (300 s)
+        CURLOPT_TIMEOUT        => $timeout,
+        CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
+        // Clé partagée : l'API refuse tout appel qui ne vient pas du plugin
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'X-Chatbot-Key: ' . $config['api_key']],
+        CURLOPT_CUSTOMREQUEST  => $method,
     ];
-    if ($method === 'POST') {
-        $opts[CURLOPT_POST]       = true;
+    if ($method !== 'GET') {
         $opts[CURLOPT_POSTFIELDS] = json_encode($payload ?? new stdClass(), JSON_UNESCAPED_UNICODE);
     }
     curl_setopt_array($ch, $opts);

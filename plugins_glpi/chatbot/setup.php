@@ -2,7 +2,7 @@
 
 use Glpi\Plugin\Hooks;
 
-define('PLUGIN_CHATBOT_VERSION', '0.2.0');
+define('PLUGIN_CHATBOT_VERSION', '0.3.0');
 define('PLUGIN_CHATBOT_MIN_GLPI', '10.0.0');
 define('PLUGIN_CHATBOT_MAX_GLPI', '10.0.99');
 
@@ -12,10 +12,15 @@ function plugin_init_chatbot(): void
 
     $PLUGIN_HOOKS['csrf_compliant']['chatbot'] = true;
 
+    // Solution ajoutée à un ticket -> relecture pour la base de connaissances
+    $PLUGIN_HOOKS[Hooks::ITEM_ADD]['chatbot'] = [
+        'ITILSolution' => 'plugin_chatbot_item_add_solution',
+    ];
+
     if (Session::getLoginUserID()) {
         // Interface standard : menu Assistance
         $PLUGIN_HOOKS[Hooks::MENU_TOADD]['chatbot'] = [
-            'helpdesk' => ['PluginChatbotMenu', 'PluginChatbotReview'],
+            'helpdesk' => ['PluginChatbotMenu', 'PluginChatbotReview', 'PluginChatbotKb', 'PluginChatbotStats'],
         ];
         // Interface simplifiée (Self-Service)
         $PLUGIN_HOOKS[Hooks::HELPDESK_MENU_ENTRY]['chatbot']      = '/front/chatbot.php';
