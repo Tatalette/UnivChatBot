@@ -14,7 +14,7 @@ testVpn.json
 # Modèles d'IA locaux : stockés dans le volume Docker « ollama », jamais dans git
 ollama/
 .ollama/
-models/
+/models/
 *.gguf
 *.safetensors
 *.bin
