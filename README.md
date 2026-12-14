@@ -22,6 +22,8 @@ Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](d
 
 > **Branche `main`** : l'IA est servie par les serveurs de l'université (VPN requis).
 > La branche `LLMLocal` fait tourner toute l'IA en local avec Ollama, sans VPN.
+> La configuration de l'IA est dans `ia.env`, propre à chaque branche :
+> voir [Changer de branche](#changer-de-branche).
 
 ## Prérequis
 
@@ -39,16 +41,36 @@ Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](d
 | Embeddings  | `BAAI/bge-multilingual-gemma2`  | 3584 dimensions                   |
 | Reranking   | `BAAI/bge-reranker-v2-gemma`    | classe les passages des pages web |
 
-Les adresses sont dans `.env.example`. Le conteneur `chatbot` joint ces serveurs
+Les adresses sont dans `ia.env`. Le conteneur `chatbot` joint ces serveurs
 par la route de la machine hôte : rien à configurer dans Docker, il suffit que
 le VPN soit connecté. `curl -s localhost:8000/health` affiche
 `timeout (VPN connecté ?)` sinon.
 
 ### Changer de modèle d'embeddings
 
-La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM`). L'API adapte
+La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM` dans `ia.env`). L'API adapte
 la table au démarrage si la base de connaissances est vide ; sinon elle refuse
 de démarrer (les vecteurs existants seraient incompatibles).
+
+### Changer de branche
+
+Les réglages de l'IA (URL, modèles, dimension des embeddings, seuils KB,
+délai du LLM) sont dans **`ia.env`**, versionné et différent sur chaque branche.
+`.env` ne contient que les secrets et les réglages communs : il ne change pas.
+Chaque branche a aussi sa propre base PostgreSQL (`pgdata` sur LLMLocal,
+`pgdata-univ` sur `main`) : les vecteurs de 1024 et 3584 dimensions ne se mélangent pas.
+GLPI est partagé.
+
+```bash
+# IA de l'université (VPN connecté sur la machine)
+git checkout main
+docker compose up -d --build --remove-orphans   # arrête aussi Ollama
+
+# IA locale
+git checkout LLMLocal
+docker compose up -d --build
+./scripts/demo_prepare.sh                       # précharge les modèles
+```
 
 ## Installation
 
@@ -126,7 +148,6 @@ GLPI ne change pas.
 
 ```bash
 curl -s localhost:8000/health | jq      # tout doit être "ok" (sinon : VPN connecté ?)
-./scripts/smoke_test.sh                 # scénario complet (nécessite jq)
 ```
 
 Évaluation complète (25 questions : bonnes fiches, problèmes voisins qui
@@ -163,7 +184,9 @@ docker compose run --rm -v ./tests:/app/tests -w /app chatbot python -m pytest -
 
 ```
 src/chatbot/          API FastAPI (pipeline, KB, relecture, tickets GLPI)
-plugins_glpi/chatbot/ plugin GLPI (pages chat + relecture, appels AJAX)
-scripts/              seed de la KB, smoke test, connexion VPN
+plugins_glpi/chatbot/ plugin GLPI (chat, relecture, base, statistiques, appels AJAX)
+scripts/              seed de la KB, évaluation, préparation de la démo, connexion VPN (branche main)
 tests/                tests pytest
+ia.env                configuration de l'IA de la branche (versionnée, sans secret)
+.env.example          modèle de .env : secrets et réglages communs
 ```

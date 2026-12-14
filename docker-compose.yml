@@ -45,7 +45,8 @@ services:
       TZ: Europe/Paris      # dates (now()) à l'heure de GLPI
       PGTZ: Europe/Paris
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Base propre à main (vecteurs de 3584 dimensions) ; LLMLocal garde « pgdata »
+      - pgdata-univ:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U chatbot -d chatbot"]
       interval: 5s
@@ -62,7 +63,7 @@ services:
       - "127.0.0.1:8000:8000"
     # L'IA est sur les serveurs de l'université : le VPN doit être connecté
     # sur la machine hôte (le conteneur passe par sa route réseau).
-    env_file: .env
+    env_file: [.env, ia.env]   # ia.env (versionné) : l'IA de la branche
     environment:
       TZ: Europe/Paris      # datetime.now() à l'heure de GLPI
       DATABASE_URL: postgresql+psycopg2://chatbot:${POSTGRES_PASSWORD}@postgres:5432/chatbot
@@ -80,4 +81,4 @@ networks:
 volumes:
   glpi-db:
   glpi-data:
-  pgdata:
+  pgdata-univ:

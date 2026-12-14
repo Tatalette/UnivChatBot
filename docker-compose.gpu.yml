@@ -1,0 +1,4 @@
+# Branche main : l'IA est distante, aucun service n'a besoin du GPU.
+# Fichier gardé vide pour que la ligne COMPOSE_FILE de .env (utile sur la
+# branche LLMLocal, où il donne le GPU à Ollama) marche sur les deux branches.
+services: {}

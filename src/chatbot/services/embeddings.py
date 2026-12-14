@@ -17,7 +17,7 @@ def embed_many(texts: list[str]) -> list[list[float]]:
         if len(v) != settings.embeddings_dim:
             raise ValueError(
                 f"Dimension embedding inattendue : {len(v)} "
-                f"(attendu {settings.embeddings_dim}). Ajuste EMBEDDINGS_DIM dans .env."
+                f"(attendu {settings.embeddings_dim}). Ajuste EMBEDDINGS_DIM dans ia.env."
             )
     return vectors
 
