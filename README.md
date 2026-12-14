@@ -21,8 +21,9 @@ Chatbot intégré à GLPI qui répond aux problèmes techniques des utilisateurs
 Détails : [docs/architecture.md](docs/architecture.md) · API : [docs/api.md](docs/api.md) · Sécurité : [docs/securite.md](docs/securite.md)
 
 > **Branche `LLMLocal`** : toute l'IA tourne en local avec Ollama, sans VPN.
-> La branche `main` utilise les serveurs d'IA de l'université (VPN requis) ;
-> on peut y revenir via la section « Alternative » de `.env.example`.
+> La branche `main` utilise les serveurs d'IA de l'université (VPN requis).
+> La configuration de l'IA est dans `ia.env`, propre à chaque branche :
+> voir [Changer de branche](#changer-de-branche).
 
 ## Prérequis
 
@@ -68,9 +69,29 @@ Le détail apparaît dans `docker compose logs chatbot` (lignes `KB :`, `Web :`,
 
 ### Changer de modèle d'embeddings
 
-La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM`). L'API adapte
+La dimension des vecteurs dépend du modèle (`EMBEDDINGS_DIM` dans `ia.env`). L'API adapte
 la table au démarrage si la base de connaissances est vide ; sinon elle refuse
 de démarrer (les vecteurs existants seraient incompatibles).
+
+### Changer de branche
+
+Les réglages de l'IA (URL, modèles, dimension des embeddings, seuils KB,
+délai du LLM) sont dans **`ia.env`**, versionné et différent sur chaque branche.
+`.env` ne contient que les secrets et les réglages communs : il ne change pas.
+Chaque branche a aussi sa propre base PostgreSQL (`pgdata` ici, `pgdata-univ`
+sur `main`) : les vecteurs de 1024 et 3584 dimensions ne se mélangent pas.
+GLPI est partagé.
+
+```bash
+# IA de l'université (VPN connecté sur la machine)
+git checkout main
+docker compose up -d --build --remove-orphans   # arrête aussi Ollama
+
+# IA locale
+git checkout LLMLocal
+docker compose up -d --build
+./scripts/demo_prepare.sh                       # précharge les modèles
+```
 
 ## Installation
 
@@ -186,4 +207,6 @@ src/chatbot/          API FastAPI (pipeline, KB, relecture, tickets GLPI)
 plugins_glpi/chatbot/ plugin GLPI (chat, relecture, base, statistiques, appels AJAX)
 scripts/              seed de la KB, évaluation, préparation de la démo, connexion VPN (branche main)
 tests/                tests pytest
+ia.env                configuration de l'IA de la branche (versionnée, sans secret)
+.env.example          modèle de .env : secrets et réglages communs
 ```

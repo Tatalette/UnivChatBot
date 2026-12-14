@@ -72,7 +72,7 @@ services:
     image: ollama/ollama:0.40.21
     container_name: chatbot-ollama-init
     networks: [glpi-net]
-    env_file: .env
+    env_file: [.env, ia.env]   # ia.env (versionné) : l'IA de la branche
     environment:
       OLLAMA_HOST: http://ollama:11434
     entrypoint: ["/bin/sh", "-c"]
@@ -105,7 +105,7 @@ services:
       # Local uniquement (tests, /docs) : GLPI passe par le réseau Docker.
       # Ne pas ouvrir sur le réseau : seul le plugin doit appeler l'API.
       - "127.0.0.1:8000:8000"
-    env_file: .env
+    env_file: [.env, ia.env]   # ia.env (versionné) : l'IA de la branche
     environment:
       TZ: Europe/Paris      # datetime.now() à l'heure de GLPI
       DATABASE_URL: postgresql+psycopg2://chatbot:${POSTGRES_PASSWORD}@postgres:5432/chatbot

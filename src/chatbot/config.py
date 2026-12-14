@@ -3,7 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        # ia.env (IA de la branche) est lu après .env et prend le dessus
+        env_file=(".env", "ia.env"), env_file_encoding="utf-8", extra="ignore"
     )
 
     # IA
