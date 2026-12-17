@@ -1,0 +1,147 @@
+// Liens entre les fichiers du projet (hors scripts/ et tests/).
+// Regénérer : dot -Tsvg docs/schema_fichiers.dot -o docs/schema_fichiers.svg
+//             dot -Tpng -Gdpi=100 docs/schema_fichiers.dot -o docs/schema_fichiers.png
+digraph fichiers {
+  graph [rankdir=LR, bgcolor="#0F0D2A", fontname="Helvetica", fontcolor="#F4F2FF",
+         nodesep=0.22, ranksep=1.1, pad=0.5, compound=true, splines=true,
+         label="Liens entre les fichiers du chatbot (hors scripts/ et tests/)", labelloc=t, fontsize=26];
+  node  [shape=box, style="rounded,filled", fillcolor="#1D1947", color="#2D2870",
+         fontname="Helvetica", fontcolor="#F4F2FF", fontsize=12, margin="0.14,0.06"];
+  edge  [color="#ABA6D6", fontname="Helvetica", fontsize=10, fontcolor="#ABA6D6", arrowsize=0.7];
+
+  // ---------- Navigateur : templates Twig (HTML + JavaScript)
+  subgraph cluster_tpl {
+    label="Navigateur · plugins_glpi/chatbot/templates"; color="#4CC3F5"; fontcolor="#4CC3F5"; style="rounded,dashed";
+    t_chat  [label="chatbot.html.twig\nfenêtre de chat"];
+    t_rev   [label="review.html.twig\nrelecture"];
+    t_kb    [label="kb.html.twig\nbase du chatbot"];
+    t_stats [label="stats.html.twig\ntableau de bord"];
+  }
+
+  // ---------- Plugin GLPI (PHP)
+  subgraph cluster_plugin {
+    label="Plugin GLPI · plugins_glpi/chatbot (PHP)"; color="#8B6CFF"; fontcolor="#C9B3FF"; style="rounded,dashed";
+    setup [label="setup.php\nhooks + menus", fillcolor="#2D2870"];
+    hook  [label="hook.php\nsolution d'un ticket"];
+    subgraph cluster_inc { label="inc/"; color="#2D2870"; fontcolor="#ABA6D6";
+      helper [label="helper.php\nchatbot_api_call() · chatbot_forward()\nrequire_auth() · is_technician()", fillcolor="#8B6CFF", fontcolor="#0F0D2A"];
+      config_php [label="config.php\nURL de l'API + clé\n(CHATBOT_API_KEY de .env)"];
+      c_menu  [label="menu.class.php"];
+      c_rev   [label="review.class.php"];
+      c_kb    [label="kb.class.php"];
+      c_stats [label="stats.class.php"];
+    }
+    subgraph cluster_front { label="front/  (pages)"; color="#2D2870"; fontcolor="#ABA6D6";
+      f_chat [label="chatbot.php"]; f_rev [label="review.php"]; f_kb [label="kb.php"]; f_stats [label="stats.php"];
+    }
+    subgraph cluster_ajax { label="ajax/  (actions)"; color="#2D2870"; fontcolor="#ABA6D6";
+      a_ask [label="ask.php"]; a_val [label="validate.php"]; a_rej [label="reject.php"];
+      a_rev [label="review.php"]; a_kb [label="kb.php"];
+    }
+  }
+
+  // ---------- API FastAPI (Python)
+  subgraph cluster_api {
+    label="API chatbot · src/chatbot (Python, FastAPI)"; color="#5EE0A0"; fontcolor="#5EE0A0"; style="rounded,dashed";
+    main [label="main.py\napplication FastAPI", fillcolor="#2D2870"];
+    config_py [label="config.py\nSettings (pydantic-settings)\nimporté par presque tous les modules", fillcolor="#2D2870"];
+    subgraph cluster_routes { label="api/  (routes)"; color="#2D2870"; fontcolor="#ABA6D6";
+      r_ask [label="ask.py\nPOST /ask"]; r_val [label="validate.py\nPOST /validate"]; r_rej [label="reject.py\nPOST /reject"];
+      r_rev [label="review.py\n/review"]; r_kb [label="kb_admin.py\n/kb"]; r_stats [label="stats.py\nGET /stats"];
+      r_tick [label="tickets.py\n/tickets/{id}/solution"]; r_health [label="health.py\nGET /health : teste\nPostgreSQL, IA, GLPI"];
+      security [label="security.py\nclé X-Chatbot-Key"]; ratelimit [label="ratelimit.py\n10 / 5 min"]; common [label="_common.py\nconversation de l'utilisateur"];
+    }
+    subgraph cluster_services { label="services/  (logique)"; color="#2D2870"; fontcolor="#ABA6D6";
+      pipeline [label="pipeline.py\nask() : orchestre tout", fillcolor="#8B6CFF", fontcolor="#0F0D2A"];
+      smalltalk [label="smalltalk.py\npolitesses"]; kb [label="kb.py\nsearch() · insert()"];
+      embeddings [label="embeddings.py\nembed()"]; llm [label="llm.py\nrédiger · juger · reformuler"];
+      safety [label="safety.py\ngarde-fous"]; web_search [label="web_search.py\nddgs, 4 moteurs"];
+      web_pages [label="web_pages.py\nhttpx + trafilatura"]; reranker [label="reranker.py\nclasse les passages"];
+      glpi [label="glpi.py\ncreate_ticket()"]; glpi_kb [label="glpi_kb.py\nimport de la FAQ"];
+    }
+    subgraph cluster_models { label="models/ · db/  (données)"; color="#2D2870"; fontcolor="#ABA6D6";
+      m_db [label="models/db.py\ntables Qa, Conversation"]; m_schemas [label="models/schemas.py\nAskIn, AskOut… (pydantic)"];
+      session [label="db/session.py\nengine · get_db()"];
+    }
+  }
+
+  // ---------- Déploiement
+  subgraph cluster_deploy {
+    label="Déploiement (racine)"; color="#FF7AB6"; fontcolor="#FF7AB6"; style="rounded,dashed";
+    compose [label="docker-compose.yml\n6 services · monte plugins_glpi/chatbot\ndans le conteneur GLPI", fillcolor="#2D2870"];
+    gpu [label="docker-compose.gpu.yml\nGPU pour Ollama"];
+    dockerfile [label="dockerfile\nimage de l'API : copie src/,\nlance uvicorn chatbot.main:app"];
+    req [label="requirements.txt\ndépendances Python"];
+    env [label=".env\nsecrets (hors git)"];
+    iaenv [label="ia.env\nIA de la branche"];
+    envex [label=".env.example\nmodèle de .env"];
+  }
+
+
+  // ---------- Légende
+  legend [shape=plaintext, style="", fontsize=13, label=<
+    <TABLE BORDER="1" COLOR="#2D2870" CELLBORDER="0" CELLPADDING="5" BGCOLOR="#1D1947">
+      <TR><TD COLSPAN="2" ALIGN="LEFT"><FONT COLOR="#F4F2FF"><B>Légende des flèches</B></FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#4CC3F5">━━ fetch</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">JavaScript du navigateur → action PHP (jeton CSRF)</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#C9B3FF">━━ PHP</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">hooks, menus, pages qui affichent un template ; - - require_once</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#8B6CFF"><B>━━ HTTP</B></FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">plugin → API, par chatbot_api_call() (curl + X-Chatbot-Key)</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#5EE0A0">━━ import</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">un module Python en importe un autre</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#FF7AB6">- - config</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">configuration et déploiement Docker</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT"><FONT COLOR="#ABA6D6">· · · réseau</FONT></TD><TD ALIGN="LEFT"><FONT COLOR="#F4F2FF">appel vers un service extérieur</FONT></TD></TR>
+    </TABLE>>];
+
+  // ---------- Systèmes externes
+  node [shape=cylinder, style=filled, fillcolor="#2A2650", color="#ABA6D6", fontcolor="#ABA6D6"];
+  x_pg [label="PostgreSQL\n+ pgvector"]; x_ia [label="IA\nOllama ou fac"]; x_web [label="Internet\nmoteurs + pages"]; x_glpi [label="API REST\nGLPI"];
+
+  // ===== Navigateur → plugin (JavaScript fetch, jeton CSRF)
+  edge [color="#4CC3F5", fontcolor="#4CC3F5"];
+  t_chat -> a_ask [label="fetch"]; t_chat -> a_val; t_chat -> a_rej;
+  t_rev -> a_rev [label="fetch"]; t_kb -> a_kb [label="fetch"];
+
+  // ===== Plugin interne
+  edge [color="#C9B3FF", fontcolor="#C9B3FF", style=solid];
+  t_chat -> f_chat [dir=back, label="affiché par"]; t_rev -> f_rev [dir=back, label="affiché par"]; t_kb -> f_kb [dir=back, label="affiché par"]; t_stats -> f_stats [dir=back, label="affiché par"];
+  setup -> hook [label="ITEM_ADD"]; setup -> c_menu [label="MENU_TOADD"]; setup -> c_rev; setup -> c_kb; setup -> c_stats;
+  setup -> f_chat [label="HELPDESK_MENU_ENTRY"];
+  c_menu -> f_chat [style=dotted]; c_rev -> f_rev [style=dotted]; c_kb -> f_kb [style=dotted]; c_stats -> f_stats [style=dotted];
+  edge [color="#6E68A8", style=dashed, label=""];
+  a_kb -> helper [ltail=cluster_ajax, label="require_once"]; f_stats -> helper [ltail=cluster_front, label="require_once"]; hook -> helper;
+  helper -> config_php [label="require"];
+
+  // ===== Plugin → API (HTTP, curl via chatbot_api_call, en-tête X-Chatbot-Key)
+  edge [color="#8B6CFF", fontcolor="#C9B3FF", style=bold, penwidth=1.6];
+  a_ask -> r_ask [label="POST /ask"]; a_val -> r_val [label="POST /validate"]; a_rej -> r_rej [label="POST /reject"];
+  a_rev -> r_rev [label="POST /review/{id}/…"]; a_kb -> r_kb [label="PUT · DELETE /kb"];
+  f_rev -> r_rev [label="GET /review"]; f_kb -> r_kb [label="GET /kb"]; f_stats -> r_stats [label="GET /stats"];
+  hook -> r_tick [label="POST /tickets/{id}/solution"];
+
+  // ===== Python : imports
+  edge [color="#5EE0A0", fontcolor="#5EE0A0", style=solid, penwidth=1];
+  main -> r_rev [lhead=cluster_routes, label="include_router\n(8 routeurs)"];
+  main -> security [label="toutes les routes\nsauf /health"];
+  main -> m_db [label="create_all"];
+  r_ask -> ratelimit; r_ask -> pipeline;
+  r_rej -> common; r_val -> common; r_rej -> glpi; r_rej -> pipeline [label="historique"];
+  r_rev -> kb; r_kb -> glpi_kb; r_kb -> embeddings;
+  pipeline -> smalltalk; pipeline -> kb; pipeline -> embeddings; pipeline -> llm; pipeline -> web_search; pipeline -> web_pages;
+  llm -> safety; kb -> embeddings; reranker -> embeddings; web_pages -> reranker; web_pages -> web_search [label="simplify()"];
+  glpi_kb -> glpi; glpi_kb -> embeddings;
+  edge [color="#3E8A6A", style=dashed];
+  r_tick -> session [ltail=cluster_routes, lhead=cluster_models, label="toutes les routes :\nget_db(), schémas pydantic, tables"];
+  kb -> m_db [ltail=cluster_services, lhead=cluster_models, label="pipeline, kb, glpi_kb :\ntables Qa, Conversation"];
+  m_db -> config_py [label="dimension\ndes vecteurs", style=dotted];
+
+  // ===== Configuration
+  edge [color="#FF7AB6", fontcolor="#FF7AB6", style=dashed];
+  config_py -> env [label="lit"]; config_py -> iaenv [label="lit (prioritaire)"];
+  envex -> env [label="à copier", style=dotted];
+  compose -> dockerfile [label="build"]; dockerfile -> req [label="pip install"];
+  compose -> env [label="env_file"]; compose -> iaenv;
+  gpu -> compose [label="complète"];
+
+  // ===== Vers l'extérieur
+  edge [color="#ABA6D6", style=dotted, fontcolor="#ABA6D6"];
+  session -> x_pg [label="SQL"]; embeddings -> x_ia; llm -> x_ia; reranker -> x_ia [label="RERANK_URL"];
+  web_search -> x_web; web_pages -> x_web; glpi -> x_glpi [label="ticket"]; glpi_kb -> x_glpi [label="FAQ"];
+}
